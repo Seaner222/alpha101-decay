@@ -1,0 +1,51 @@
+"""Project paths and the Tiingo API key.
+
+The key comes from the TIINGO_API_KEY environment variable or, if that is not set,
+from a .env file in the project root. Copy .env.example to .env and paste your key
+there; git ignores .env, so the key never reaches GitHub.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from dotenv import dotenv_values
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = PROJECT_ROOT / "data"
+RAW_DIR = DATA_DIR / "raw"  # one cached CSV per ticker (Phase 1)
+PROCESSED_DIR = DATA_DIR / "processed"  # Parquet tables: rows = dates, columns = tickers
+REPORTS_DIR = PROJECT_ROOT / "reports"
+
+TOKEN_PAGE = "https://api.tiingo.com/account/api/token"
+_PLACEHOLDER = "your-key-here"
+
+
+class MissingAPIKeyError(RuntimeError):
+    """Raised when no usable Tiingo API key is configured."""
+
+
+def get_tiingo_key(env_file: Path | None = None) -> str:
+    """Return the Tiingo API key.
+
+    The environment variable wins over the .env file, so a key set in the shell
+    (or by CI) is never overridden by a stale file. Reading the file does not
+    change os.environ.
+    """
+    key = os.environ.get("TIINGO_API_KEY", "").strip()
+    if not key:
+        path = env_file if env_file is not None else PROJECT_ROOT / ".env"
+        key = (dotenv_values(path).get("TIINGO_API_KEY") or "").strip()
+    if not key or key == _PLACEHOLDER:
+        raise MissingAPIKeyError(
+            "TIINGO_API_KEY is not set. Copy .env.example to .env in the project root "
+            f"and paste your key from {TOKEN_PAGE}"
+        )
+    return key
+
+
+def ensure_data_dirs() -> None:
+    """Create the git-ignored data folders if they do not exist yet."""
+    for folder in (RAW_DIR, PROCESSED_DIR):
+        folder.mkdir(parents=True, exist_ok=True)

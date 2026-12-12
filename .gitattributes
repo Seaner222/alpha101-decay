@@ -1,0 +1,5 @@
+# Same line endings on Windows and macOS, so switching machines never rewrites every line
+* text=auto eol=lf
+*.parquet binary
+*.png binary
+*.pdf binary

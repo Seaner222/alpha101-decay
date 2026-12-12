@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environment (one per machine, never shared)
+.venv/
+
+# Secrets: the real key lives in .env, never in git
+.env
+.env.*
+!.env.example
+
+# Data: downloaded and processed files stay local
+data/*
+!data/.gitkeep
+
+# Tools and caches
+.pytest_cache/
+.ipynb_checkpoints/
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

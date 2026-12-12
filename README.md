@@ -1,0 +1,55 @@
+# alpha101-decay
+
+Do WorldQuant's [101 Formulaic Alphas](https://arxiv.org/abs/1601.00991) still predict next-day US stock returns ten years after publication, once trading costs are paid?
+
+The paper tested its alphas on 2010 to 2013 data and deducted no trading costs. This project rebuilds the formulas in Python and runs the same tests in three windows on the point-in-time S&P 500: the paper's own sample (2010 to 2013), the gap before publication (2014 to 2015), and everything since (2016 onward).
+
+**Status:** setup (Phase 0).
+
+## Setup
+
+Needs Python 3.12 or newer and a free [Tiingo](https://www.tiingo.com) API key. Run these from this folder.
+
+Windows (PowerShell):
+
+```powershell
+py -3 -m venv .venv                      # or: python -m venv .venv
+.venv\Scripts\python -m pip install --upgrade pip
+.venv\Scripts\python -m pip install -r requirements.txt
+copy .env.example .env                   # then paste your key: notepad .env
+.venv\Scripts\python -m pytest
+.venv\Scripts\python scripts\check_tiingo.py
+```
+
+macOS (Terminal):
+
+```bash
+python3 -m venv .venv                    # python3 --version must say 3.12 or newer
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -r requirements.txt
+cp .env.example .env                     # then paste your key: open -e .env
+.venv/bin/python -m pytest
+.venv/bin/python scripts/check_tiingo.py
+```
+
+The commands call the virtual environment's Python directly, so nothing needs activating. PowerShell blocks activation scripts by default on Windows.
+
+## Layout
+
+```text
+src/alpha101/
+    config.py      paths and the API key
+    data.py        Phase 1: universe and price tables
+    operators.py   Phase 2: the paper's operators
+    alphas.py      Phase 2: the 101 formulas
+    evaluate.py    Phase 3: the three-window test
+tests/             pytest suite
+scripts/           one-off checks
+notebooks/         exploration
+reports/           figures and the write-up
+data/              downloaded and processed data, never committed
+```
+
+## Data
+
+Daily prices come from Tiingo's end-of-day API, with yfinance filling gaps. Index membership comes from a [historical S&P 500 constituents list](https://github.com/hanshof/sp500_constituents). The API key lives in `.env`, which git ignores.
