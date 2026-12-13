@@ -12,6 +12,7 @@ To build:
 
 from __future__ import annotations
 
+from io import StringIO
 from pathlib import Path
 
 import numpy as np
@@ -135,3 +136,244 @@ def membership_spells(table: pd.DataFrame) -> pd.DataFrame:
             rows.append((ticker, spell, dates[start], dates[stop - 1], int(stop - start)))
     spells = pd.DataFrame(rows, columns=SPELL_COLUMNS)
     return spells.sort_values(["ticker", "spell"], ignore_index=True)
+
+
+# The second source names the company behind each label: two Wikipedia pages, pinned
+# to their revisions of 7 Dec 2026 so that a rerun reads the same text. On 11 Aug 2026
+# the table of index changes moved from "List of S&P 500 companies" to "Historical
+# components of the S&P 500"; the list page still names today's members and the date
+# each one joined.
+WIKIPEDIA_PAGES = {
+    "changes": ("Historical components of the S&P 500", 1390040279),
+    "list": ("List of S&P 500 companies", 1390039731),
+}
+WIKIPEDIA_URL = "https://en.wikipedia.org/w/index.php"
+USER_AGENT = "research-script/0.1"  # Wikipedia asks scripts to name themselves
+
+
+def wikipedia_path(page: str) -> Path:
+    """Where the saved copy of a pinned page lives: data/raw/wikipedia_sp500_<page>_<rev>.html."""
+    _, revision = WIKIPEDIA_PAGES[page]
+    return RAW_DIR / f"wikipedia_sp500_{page}_{revision}.html"
+
+
+def download_wikipedia(page: str, refresh: bool = False) -> Path:
+    """Save the HTML of one pinned page ("changes" or "list"), unless a copy is there."""
+    path = wikipedia_path(page)
+    if path.exists() and not refresh:
+        return path
+    title, revision = WIKIPEDIA_PAGES[page]
+    response = requests.get(
+        WIKIPEDIA_URL,
+        params={"title": title, "oldid": revision, "action": "render"},
+        headers={"User-Agent": USER_AGENT},
+        timeout=60,
+    )
+    response.raise_for_status()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(response.content)
+    return path
+
+
+CHANGE_COLUMNS = ["date", "added", "added_name", "removed", "removed_name", "reason"]
+_CHANGES_HEADER = [
+    ("Effective Date", "Effective Date"),
+    ("Added", "Ticker"),
+    ("Added", "Security"),
+    ("Removed", "Ticker"),
+    ("Removed", "Security"),
+    ("Reason", "Reason"),
+    ("Refs", "Refs"),
+]
+_TICKER = r"[A-Z][A-Z0-9.]*"
+
+
+def _read_wikipedia_table(path: Path, table_id: str) -> pd.DataFrame:
+    text = Path(path).read_text(encoding="utf-8")
+    return pd.read_html(StringIO(text), attrs={"id": table_id}, flavor="lxml")[0]
+
+
+def _check_tickers(tickers: pd.Series, where: str) -> None:
+    odd = sorted(set(tickers[~tickers.str.fullmatch(_TICKER)]))
+    if odd:
+        raise ValueError(f"unexpected tickers in {where}: {odd}")
+
+
+def read_wikipedia_changes(path: Path | None = None) -> pd.DataFrame:
+    """Read the changes page's table: one row per stock added or removed, oldest first.
+
+    Columns: date, added, added_name, removed, removed_name, reason. The tickers are the
+    ones the stocks traded under on that date. A row that only adds or only removes a
+    stock has empty strings on the other side.
+    """
+    table = _read_wikipedia_table(path or wikipedia_path("changes"), "changes")
+    if [tuple(column) for column in table.columns] != _CHANGES_HEADER:
+        raise ValueError(f"unexpected columns in the changes table: {list(table.columns)}")
+    table.columns = [*CHANGE_COLUMNS, "refs"]
+    changes = table.drop(columns="refs")
+    changes["date"] = pd.to_datetime(changes["date"], format="%B %d, %Y")
+    for side in ("added", "removed"):
+        # Three cells end in a stray " |" left over from the page's markup.
+        tickers = changes[side].str.replace(r"\s*\|\s*$", "", regex=True).str.strip()
+        changes[side] = tickers.fillna("")
+        changes[f"{side}_name"] = changes[f"{side}_name"].fillna("")
+        _check_tickers(changes[side][changes[side] != ""], "the changes table")
+    changes["reason"] = changes["reason"].fillna("")
+    # The page lists the newest change first; a stable sort keeps its order within a day.
+    return changes.sort_values("date", kind="stable", ignore_index=True)
+
+
+def read_wikipedia_list(path: Path | None = None) -> pd.DataFrame:
+    """Read the list page's table of the index's members on 7 Dec 2026.
+
+    Columns: ticker, name, added (the date the company joined, under whatever ticker
+    it had then).
+    """
+    table = _read_wikipedia_table(path or wikipedia_path("list"), "constituents")
+    columns = {"Symbol": "ticker", "Security": "name", "Date added": "added"}
+    if not set(columns) <= set(table.columns):
+        raise ValueError(f"unexpected columns in the list table: {list(table.columns)}")
+    members = table[list(columns)].rename(columns=columns)
+    members["added"] = pd.to_datetime(members["added"], format="%Y-%m-%d")
+    _check_tickers(members["ticker"], "the list table")
+    if members["ticker"].duplicated().any():
+        raise ValueError("a ticker appears twice in the list table")
+    return members.sort_values("ticker", ignore_index=True)
+
+
+EVIDENCE_COLUMNS = [
+    "start_date",
+    "start_name",
+    "end_date",
+    "end_name",
+    "list_name",
+    "list_added",
+    "check",
+]
+
+
+def spell_evidence(
+    spells: pd.DataFrame,
+    dates: pd.DatetimeIndex,
+    changes: pd.DataFrame,
+    members: pd.DataFrame,
+    window_days: int = 7,
+) -> pd.DataFrame:
+    """Look up each spell's start and end in Wikipedia's two tables.
+
+    spells    from membership_spells
+    dates     the membership table's dates, which tell whether a spell runs past an end
+    changes   from read_wikipedia_changes
+    members   from read_wikipedia_list
+
+    Adds to the spells:
+        start_date, start_name  the changes row that adds the ticker within window_days
+                                of the spell's first day (NaT and "" when there is none)
+        end_date, end_name      the row that removes it within window_days of the day it
+                                left, or after the study for a spell that runs to the end
+        list_name, list_added   today's name and joining date, for a spell that runs to
+                                the end with its ticker on the list page
+        check                   what does not fit, for a person to look at; "" if it all fits
+    The window allows for the file's dates, which differ from Wikipedia's by up to six days.
+    """
+    window = pd.Timedelta(days=window_days)
+    first, last = dates[0], dates[-1]
+    following = dict(zip(dates[:-1], dates[1:]))  # each day -> the table's next day
+    listed = members.set_index("ticker")
+
+    def near(side: str, ticker: str, day: pd.Timestamp) -> pd.DataFrame:
+        gap = (changes["date"] - day).abs()
+        rows = changes[(changes[side] == ticker) & (gap <= window)]
+        return rows.loc[gap[rows.index].sort_values(kind="stable").index]
+
+    # First pass: the rows that match each spell's own ticker.
+    found = []
+    for spell in spells.itertuples(index=False):
+        start = end = None
+        if spell.first_day > first:
+            rows = near("added", spell.ticker, spell.first_day)
+            start = rows.index[0] if len(rows) else None
+        if spell.last_day < last:
+            rows = near("removed", spell.ticker, following[spell.last_day])
+            end = rows.index[0] if len(rows) else None
+        else:
+            later = changes[(changes["removed"] == spell.ticker) & (changes["date"] > last)]
+            end = later.index[0] if len(later) else None
+        found.append((start, end))
+    used = {
+        "added": {start for start, _ in found if start is not None},
+        "removed": {end for _, end in found if end is not None},
+    }
+
+    def unmatched_near(side: str, day: pd.Timestamp) -> str:
+        rows = changes[((changes["date"] - day).abs() <= window) & (changes[side] != "")]
+        rows = rows[~rows.index.isin(used[side])]
+        return ", ".join(f"{t} ({n})" for t, n in zip(rows[side], rows[f"{side}_name"]))
+
+    # Second pass: what each spell's rows and the list page say, and what does not fit.
+    records = []
+    for spell, (start, end) in zip(spells.itertuples(index=False), found):
+        notes = []
+        if spell.first_day > first and start is None:
+            nearby = unmatched_near("added", spell.first_day)
+            notes.append("no row adds it" + (f"; rows nearby add {nearby}" if nearby else ""))
+        if spell.last_day < last and end is None:
+            nearby = unmatched_near("removed", following[spell.last_day])
+            notes.append("no row removes it" + (f"; rows nearby remove {nearby}" if nearby else ""))
+        # A row that adds or removes the ticker in the middle of an unbroken spell means
+        # that the ticker changed hands there (IR in 2020) or that the file left a stock out.
+        inside = (changes["date"] > spell.first_day + window) & (
+            changes["date"] < spell.last_day - window
+        )
+        for side in ("added", "removed"):
+            for row in changes[inside & (changes[side] == spell.ticker)].itertuples():
+                name = getattr(row, f"{side}_name")
+                verb = "adds" if side == "added" else "removes"
+                notes.append(f"a row {verb} it on {row.date:%Y-%m-%d} ({name}), inside the spell")
+        list_name, list_added = "", pd.NaT
+        if spell.last_day == last:
+            if spell.ticker in listed.index:
+                list_name, list_added = listed.loc[spell.ticker, ["name", "added"]]
+                if spell.first_day > first:
+                    misfit = abs(list_added - spell.first_day) > window
+                else:  # the spell began before the table, so the company should have too
+                    misfit = list_added > first + window
+                if misfit:
+                    notes.append(f"the list page says it joined on {list_added:%Y-%m-%d}")
+            elif end is None:
+                notes.append("not on the list page, and no row removes it after the study")
+        start_row = changes.loc[start] if start is not None else None
+        end_row = changes.loc[end] if end is not None else None
+        records.append(
+            (
+                start_row["date"] if start_row is not None else pd.NaT,
+                start_row["added_name"] if start_row is not None else "",
+                end_row["date"] if end_row is not None else pd.NaT,
+                end_row["removed_name"] if end_row is not None else "",
+                list_name,
+                list_added,
+                "; ".join(notes),
+            )
+        )
+    evidence = pd.DataFrame(records, columns=EVIDENCE_COLUMNS, index=spells.index)
+    return pd.concat([spells, evidence], axis=1)
+
+
+def unmatched_changes(
+    changes: pd.DataFrame, evidence: pd.DataFrame, dates: pd.DatetimeIndex
+) -> pd.DataFrame:
+    """List the changes rows inside the table's span that match no spell's start or end.
+
+    evidence is the output of spell_evidence. A row whose added ticker starts no spell,
+    or whose removed ticker ends none, usually names a stock that the file lists under
+    another ticker, or one that the file leaves out. The column unmatched says which
+    side failed: "added", "removed" or "both".
+    """
+    starts = set(zip(evidence["ticker"], evidence["start_date"]))
+    ends = set(zip(evidence["ticker"], evidence["end_date"]))
+    rows = changes[(changes["date"] > dates[0]) & (changes["date"] <= dates[-1])].copy()
+    added_ok = [t == "" or (t, d) in starts for t, d in zip(rows["added"], rows["date"])]
+    removed_ok = [t == "" or (t, d) in ends for t, d in zip(rows["removed"], rows["date"])]
+    labels = {(False, True): "added", (True, False): "removed", (False, False): "both"}
+    rows["unmatched"] = [labels.get(pair, "") for pair in zip(added_ok, removed_ok)]
+    return rows[rows["unmatched"] != ""].reset_index(drop=True)
