@@ -52,4 +52,4 @@ data/              downloaded and processed data, never committed
 
 ## Data
 
-Daily prices come from Tiingo's end-of-day API, with yfinance filling gaps. Index membership comes from a [historical S&P 500 constituents list](https://github.com/hanshof/sp500_constituents). The API key lives in `.env`, which git ignores.
+Daily prices come from Tiingo's end-of-day API, with yfinance filling gaps. Index membership comes from [fja05680's S&P 500 history](https://github.com/fja05680/sp500), which keeps the companies that later left the index; the download is pinned to its 7 Sep 2026 update. The API key lives in `.env`, which git ignores.

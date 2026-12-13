@@ -22,17 +22,22 @@ from alpha101.config import PROCESSED_DIR, RAW_DIR, STUDY_END, STUDY_START, ensu
 
 # Task 1.1: index membership.
 # The file has one row per date on which the index changed, and each row lists every
-# member from that date until the next row. It covers 2 Jan 1996 to 23 Aug 2025.
+# member from that date until the next row. It covers 2 Jan 1996 to 18 Aug 2026.
+# It comes from github.com/fja05680/sp500, pinned to the commit of its 7 Sep 2026
+# update so that a rerun downloads the same file. Task 1.2 chose it over
+# hanshof/sp500_constituents, which leaves out about 55 members a day in 2010,
+# most of them companies that later left the index.
+MEMBERSHIP_COMMIT = "a2430f2af0c79ddf0748e91de11bdeb1616ab5a7"
 MEMBERSHIP_URL = (
-    "https://raw.githubusercontent.com/hanshof/sp500_constituents/main/"
-    "sp_500_historical_components.csv"
+    f"https://raw.githubusercontent.com/fja05680/sp500/{MEMBERSHIP_COMMIT}/"
+    "S%26P%20500%20Historical%20Components%20%26%20Changes%20%28Updated%29.csv"
 )
-MEMBERSHIP_CSV = RAW_DIR / "sp_500_historical_components.csv"
+MEMBERSHIP_CSV = RAW_DIR / "fja05680_sp500_historical_components.csv"
 MEMBERSHIP_PARQUET = PROCESSED_DIR / "membership.parquet"
 
 
 def download_membership(path: Path = MEMBERSHIP_CSV, refresh: bool = False) -> Path:
-    """Save the membership file (about 7 MB), unless a copy is already there."""
+    """Save the membership file (about 5.5 MB), unless a copy is already there."""
     if path.exists() and not refresh:
         return path
     response = requests.get(MEMBERSHIP_URL, timeout=60)

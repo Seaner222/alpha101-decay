@@ -1,5 +1,7 @@
 """Phase 1, task 1.1: the membership file expands into a dates x tickers table."""
 
+import re
+
 import pandas as pd
 import pytest
 
@@ -61,6 +63,12 @@ def test_table_is_true_false_with_one_column_per_member(changes):
 def test_days_outside_the_file_raise(changes, start, end):
     with pytest.raises(ValueError, match="membership is known only"):
         data.membership_table(changes, pd.bdate_range(start, end))
+
+
+def test_download_is_pinned_to_a_commit():
+    # A branch name would let a rerun fetch a different file; a commit cannot.
+    assert re.fullmatch(r"[0-9a-f]{40}", data.MEMBERSHIP_COMMIT)
+    assert f"/{data.MEMBERSHIP_COMMIT}/" in data.MEMBERSHIP_URL
 
 
 def test_download_reuses_a_saved_copy(tmp_path, monkeypatch):

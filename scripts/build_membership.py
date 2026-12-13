@@ -4,7 +4,7 @@ Run from the project root:
     Windows:  .venv\Scripts\python scripts\build_membership.py
     macOS:    .venv/bin/python scripts/build_membership.py
 
-Downloads the membership file once (about 7 MB) to data/raw/, saves the dates x
+Downloads the membership file once (about 5.5 MB) to data/raw/, saves the dates x
 tickers table to data/processed/membership.parquet and prints a summary.
 """
 
