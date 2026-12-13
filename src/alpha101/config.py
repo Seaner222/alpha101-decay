@@ -1,4 +1,4 @@
-"""Project paths and the Tiingo API key.
+"""Project paths, the study's date span and the Tiingo API key.
 
 The key comes from the TIINGO_API_KEY environment variable or, if that is not set,
 from a .env file in the project root. Copy .env.example to .env and paste your key
@@ -17,6 +17,11 @@ DATA_DIR = PROJECT_ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"  # one cached CSV per ticker (Phase 1)
 PROCESSED_DIR = DATA_DIR / "processed"  # Parquet tables: rows = dates, columns = tickers
 REPORTS_DIR = PROJECT_ROOT / "reports"
+
+# The study span. The paper's sample starts on 4 Jan 2010. The membership file's
+# last row is Saturday 23 Aug 2025, so the study ends on the trading day before.
+STUDY_START = "2010-01-04"
+STUDY_END = "2025-08-22"
 
 TOKEN_PAGE = "https://api.tiingo.com/account/api/token"
 _PLACEHOLDER = "your-key-here"
