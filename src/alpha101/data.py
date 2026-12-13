@@ -94,3 +94,44 @@ def build_membership(refresh: bool = False) -> pd.DataFrame:
     table = membership_table(read_membership(download_membership(refresh=refresh)))
     table.to_parquet(MEMBERSHIP_PARQUET)
     return table
+
+
+# Task 1.2: the ticker master list.
+# A ticker is a label, not a company. A company can change its label (FB became META
+# on 9 Jun 2022), and a label can pass to another company (IR meant Ingersoll-Rand
+# until 2 Mar 2020 and the former Gardner Denver after). So the list starts from each
+# label's spells, its unbroken runs of membership, and then decides which company
+# each spell means.
+SPELL_COLUMNS = ["ticker", "spell", "first_day", "last_day", "days"]
+
+
+def membership_spells(table: pd.DataFrame) -> pd.DataFrame:
+    """List each ticker's spells: its unbroken runs of True in a membership table.
+
+    Returns one row per spell, sorted by ticker and then by date:
+        ticker     the label in the membership file
+        spell      1 for the ticker's first run in the table, 2 for its second, ...
+        first_day  the run's first day
+        last_day   the run's last day, the day before the ticker left
+        days       the number of the table's days (its rows) in the run
+    A run that starts on the table's first day may have begun earlier, and one that
+    ends on its last day may go on after it.
+    """
+    dates = table.index
+    if not (dates.is_monotonic_increasing and dates.is_unique):
+        raise ValueError("the table's dates must be unique and in ascending order")
+    if not (table.dtypes == bool).all():
+        raise ValueError("the table must hold only True and False")
+
+    rows = []
+    for ticker in table.columns:
+        member = table[ticker].to_numpy(dtype=np.int8)
+        # With a 0 added at each end, every run starts with a step of +1 and ends
+        # with a step of -1, even a run that touches the table's first or last day.
+        steps = np.diff(np.concatenate(([0], member, [0])))
+        starts = np.flatnonzero(steps == 1)
+        stops = np.flatnonzero(steps == -1)  # the day after each run's last day
+        for spell, (start, stop) in enumerate(zip(starts, stops), start=1):
+            rows.append((ticker, spell, dates[start], dates[stop - 1], int(stop - start)))
+    spells = pd.DataFrame(rows, columns=SPELL_COLUMNS)
+    return spells.sort_values(["ticker", "spell"], ignore_index=True)
