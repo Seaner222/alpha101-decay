@@ -17,6 +17,7 @@ DATA_DIR = PROJECT_ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"  # one cached CSV per ticker (Phase 1)
 PROCESSED_DIR = DATA_DIR / "processed"  # Parquet tables: rows = dates, columns = tickers
 REPORTS_DIR = PROJECT_ROOT / "reports"
+REFERENCE_DIR = PROJECT_ROOT / "reference"  # hand-checked tables, kept in git
 
 # The study span. The paper's sample starts on 4 Jan 2010, and the membership file's
 # last change row is Tuesday 18 Aug 2026, so the study ends that day.

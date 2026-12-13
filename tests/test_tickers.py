@@ -17,9 +17,9 @@ ROLL = {
 }
 
 
-def table_from(roll):
+def table_from(roll, days=DAYS):
     marks = {ticker: [c == "1" for c in row.replace(" ", "")] for ticker, row in roll.items()}
-    return pd.DataFrame(marks, index=DAYS)
+    return pd.DataFrame(marks, index=days)
 
 
 def test_spells_list_each_unbroken_run():
@@ -244,3 +244,141 @@ def test_unmatched_rows_are_listed_with_the_side_that_failed(evidence):
         ("2010-01-11", "removed"),  # DD1 ends no spell
         ("2010-02-15", "both"),  # EEE starts no spell, and ZZZ is not in the file
     ]
+
+
+# The change table and the master list: three weeks of weekdays and six labels.
+WEEKDAYS = pd.bdate_range("2020-01-06", periods=15, name="date")
+LABELS = {
+    #       MTWTF MTWTF MTWTF
+    "AAA": "11111 11111 11111",  # nothing to change
+    "OLD": "11111 11000 00000",  # renamed NEW on Wed 15 Jan
+    "NEW": "00000 00111 11111",
+    "REU": "11111 11111 11111",  # Second Co takes the label on Mon 13 Jan
+    "DUP": "00111 11000 00000",  # the file lists OLD's company twice
+    "GAP": "11110 00011 11111",  # leaves and comes back: one company, two spells
+}
+FLAGGED = {"OLD", "NEW", "REU", "DUP"}  # the spells the Wikipedia check would flag
+NEW_CO = "New Co (Old Co until 2020)"
+TICKER_CHANGES_CSV = f"""ticker,first_day,last_day,kind,company,symbol,alt_symbols,source,note
+OLD,2020-01-06,2020-01-14,rename,{NEW_CO},NEW,OLD,list,"renamed NEW on 15 Jan, a Wednesday"
+NEW,2020-01-15,2020-01-24,rename,{NEW_CO},NEW,OLD,list,continues OLD
+REU,2020-01-06,2020-01-10,reuse,First Co,REU,,changes 2020-01-13,the first company
+REU,2020-01-13,2020-01-24,reuse,Second Co,REU,HID,changes 2020-01-13,took the label
+HID,2020-01-06,2020-01-10,missing,Second Co,REU,HID,changes 2020-01-13,hidden under REU
+DUP,2020-01-08,2020-01-14,duplicate,{NEW_CO},,,own knowledge,repeats OLD
+"""
+
+
+@pytest.fixture
+def labelled():
+    spells = data.membership_spells(table_from(LABELS, WEEKDAYS))
+    return spells.assign(check=["flagged" if t in FLAGGED else "" for t in spells["ticker"]])
+
+
+def read_changes(tmp_path, text=TICKER_CHANGES_CSV):
+    return data.read_ticker_changes(save(tmp_path, "ticker_changes.csv", text))
+
+
+def test_change_table_reads_sorted_with_dates_and_quoted_notes(tmp_path):
+    changes = read_changes(tmp_path)
+    assert list(changes.columns) == data.TICKER_CHANGE_COLUMNS
+    assert [(r.ticker, f"{r.first_day:%Y-%m-%d}") for r in changes.itertuples()] == [
+        ("DUP", "2020-01-08"),
+        ("HID", "2020-01-06"),
+        ("NEW", "2020-01-15"),
+        ("OLD", "2020-01-06"),
+        ("REU", "2020-01-06"),
+        ("REU", "2020-01-13"),
+    ]
+    assert changes.loc[3, "note"] == "renamed NEW on 15 Jan, a Wednesday"  # the comma survives
+    assert (changes.loc[0, "symbol"], changes.loc[0, "alt_symbols"]) == ("", "")
+
+
+@pytest.mark.parametrize(
+    "old, new, message",
+    [
+        ("ticker,first_day", "label,first_day", "unexpected columns"),
+        (",rename,", ",renamed,", "unknown kind"),
+        ("OLD,2020-01-06,2020-01-14", "OLD,2020-01-14,2020-01-06", "comes before"),
+        ("REU,2020-01-13", "REU,2020-01-10", "overlaps"),
+        (",First Co,", ",,", "must not be empty"),
+        (f",duplicate,{NEW_CO},,", f",duplicate,{NEW_CO},NEW,", "only a duplicate"),
+        (",reuse,First Co,REU,", ",reuse,First Co,,", "only a duplicate"),
+        (",HID,changes", ",hid,changes", "not tickers"),
+    ],
+    ids=["header", "kind", "dates", "overlap", "company", "duplicate", "symbol", "label"],
+)
+def test_change_table_rejects_bad_rows(tmp_path, old, new, message):
+    assert old in TICKER_CHANGES_CSV
+    with pytest.raises(ValueError, match=message):
+        read_changes(tmp_path, TICKER_CHANGES_CSV.replace(old, new, 1))
+
+
+def test_committed_change_table_is_valid():
+    # The table in reference/ passes the format checks; scripts/build_tickers.py checks
+    # it against the spells, which need the downloaded data.
+    changes = data.read_ticker_changes()
+    assert len(changes) > 100
+    assert set(changes["kind"]) == set(data.TICKER_CHANGE_KINDS)
+
+
+def test_master_list_splits_spells_and_adds_missing_companies(tmp_path, labelled):
+    master = data.master_list(labelled, read_changes(tmp_path), WEEKDAYS)
+    assert list(master.columns) == data.MASTER_COLUMNS
+    rows = [
+        (
+            r.ticker,
+            None if pd.isna(r.spell) else int(r.spell),
+            f"{r.first_day:%Y-%m-%d}",
+            f"{r.last_day:%Y-%m-%d}",
+            r.days,
+            r.kind,
+            r.company,
+            r.symbol,
+            r.alt_symbols,
+            bool(r.shared_symbol),
+        )
+        for r in master.itertuples()
+    ]
+    assert rows == [
+        ("AAA", 1, "2020-01-06", "2020-01-24", 15, "", "", "AAA", "", False),
+        ("DUP", 1, "2020-01-08", "2020-01-14", 5, "duplicate", NEW_CO, "", "", False),
+        # one company in two spells keeps one label: its symbol is not shared
+        ("GAP", 1, "2020-01-06", "2020-01-09", 4, "", "", "GAP", "", False),
+        ("GAP", 2, "2020-01-16", "2020-01-24", 7, "", "", "GAP", "", False),
+        # a missing company has no spell, and shares REU with First Co
+        ("HID", None, "2020-01-06", "2020-01-10", 5, "missing", "Second Co", "REU", "HID", True),
+        # a rename: two labels, one company, one symbol
+        ("NEW", 1, "2020-01-15", "2020-01-24", 8, "rename", NEW_CO, "NEW", "OLD", False),
+        ("OLD", 1, "2020-01-06", "2020-01-14", 7, "rename", NEW_CO, "NEW", "OLD", False),
+        # a reuse: one spell, split where the label passed to another company
+        ("REU", 1, "2020-01-06", "2020-01-10", 5, "reuse", "First Co", "REU", "", True),
+        ("REU", 1, "2020-01-13", "2020-01-24", 10, "reuse", "Second Co", "REU", "HID", True),
+    ]
+
+
+REU_ROWS = (
+    "REU,2020-01-06,2020-01-10,reuse,First Co,REU,,changes 2020-01-13,the first company\n"
+    "REU,2020-01-13,2020-01-24,reuse,Second Co,REU,HID,changes 2020-01-13,took the label\n"
+)
+
+
+@pytest.mark.parametrize(
+    "old, new, message",
+    [
+        (REU_ROWS, "", "REU#1: flagged, but the change table has no row"),
+        ("REU,2020-01-13,2020-01-24", "REU,2020-01-14,2020-01-24", "do not cover the spell"),
+        ("NEW,2020-01-15,2020-01-24", "NEW,2020-01-14,2020-01-24", "not inside one spell"),
+        ("HID,2020-01-06", "GAP,2020-01-06", "marked missing, but the file lists GAP"),
+        (f",duplicate,{NEW_CO},,", f",checked,{NEW_CO},NEW,", "holds OLD and DUP at once"),
+        ("REU,2020-01-06,2020-01-10", "REU,2020-01-06,2020-01-11", "lacks"),  # a Saturday
+    ],
+    ids=["flag", "gap", "outside", "missing", "twice", "day"],
+)
+def test_master_list_rejects_a_change_table_that_does_not_fit(
+    tmp_path, labelled, old, new, message
+):
+    assert old in TICKER_CHANGES_CSV
+    changes = read_changes(tmp_path, TICKER_CHANGES_CSV.replace(old, new, 1))
+    with pytest.raises(ValueError, match=message):
+        data.master_list(labelled, changes, WEEKDAYS)

@@ -12,6 +12,7 @@ To build:
 
 from __future__ import annotations
 
+import re
 from io import StringIO
 from pathlib import Path
 
@@ -19,7 +20,14 @@ import numpy as np
 import pandas as pd
 import requests
 
-from alpha101.config import PROCESSED_DIR, RAW_DIR, STUDY_END, STUDY_START, ensure_data_dirs
+from alpha101.config import (
+    PROCESSED_DIR,
+    RAW_DIR,
+    REFERENCE_DIR,
+    STUDY_END,
+    STUDY_START,
+    ensure_data_dirs,
+)
 
 # Task 1.1: index membership.
 # The file has one row per date on which the index changed, and each row lists every
@@ -377,3 +385,209 @@ def unmatched_changes(
     labels = {(False, True): "added", (True, False): "removed", (False, False): "both"}
     rows["unmatched"] = [labels.get(pair, "") for pair in zip(added_ok, removed_ok)]
     return rows[rows["unmatched"] != ""].reset_index(drop=True)
+
+
+# The change table holds a person's decision about each spell the check flags. It also
+# records what the check cannot see: a label that passed to another company after a
+# gap, and a member the file leaves out because its later label collides with another
+# member's. It is written by hand, so it lives in reference/, which git keeps.
+TICKER_CHANGES_CSV = REFERENCE_DIR / "ticker_changes.csv"
+TICKER_CHANGE_COLUMNS = [
+    "ticker",
+    "first_day",
+    "last_day",
+    "kind",
+    "company",
+    "symbol",
+    "alt_symbols",
+    "source",
+    "note",
+]
+TICKER_CHANGE_KINDS = {
+    "rename": "one company under more than one label; the symbol is its latest",
+    "later_label": "the file shows a label the company took only after these days",
+    "reuse": "the label stood for more than one company; the row names one of them",
+    "merger": "a merger made a new security, and the index kept the position",
+    "duplicate": "the file lists a company twice on these days; this copy is not a member",
+    "missing": "a member the file leaves out, hidden under another company's label",
+    "checked": "nothing to change: a gap or slip on Wikipedia, or the row names the company",
+}
+
+
+def read_ticker_changes(path: Path | None = None) -> pd.DataFrame:
+    """Read the change table, reference/ticker_changes.csv, sorted by ticker and date.
+
+    One row per run of days on which one company holds one label in the membership
+    file (for a missing company, the label it traded under):
+        ticker       the label
+        first_day    the run's first day, one of the membership table's days
+        last_day     the run's last day
+        kind         one of TICKER_CHANGE_KINDS
+        company      who holds the label on those days, with the share class when the
+                     index holds two; rows for one company use the same words
+        symbol       the label to ask a price vendor for: the company's current label,
+                     or its last one if it no longer trades; empty only for a
+                     duplicate, which needs no prices of its own
+        alt_symbols  its other labels, oldest first: hints for checking a vendor, not
+                     safe fallbacks, since some now belong to other companies
+        source       the evidence: "changes <date>" for a row of Wikipedia's changes
+                     table, "list" for the list page, or "own knowledge"
+        note         the reason, in a sentence
+    Raises ValueError, naming every bad row, if a row breaks these rules or overlaps
+    another row for the same ticker.
+    """
+    path = TICKER_CHANGES_CSV if path is None else Path(path)
+    table = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if list(table.columns) != TICKER_CHANGE_COLUMNS:
+        raise ValueError(f"unexpected columns in {path.name}: {list(table.columns)}")
+    for column in ("first_day", "last_day"):
+        table[column] = pd.to_datetime(table[column], format="%Y-%m-%d")
+    table = table.sort_values(["ticker", "first_day"], ignore_index=True)
+
+    problems = []
+    for row in table.itertuples():
+        where = f"{row.ticker} from {row.first_day:%Y-%m-%d}"
+        labels = [row.ticker, *([row.symbol] if row.symbol else []), *row.alt_symbols.split()]
+        odd = [label for label in labels if not re.fullmatch(_TICKER, label)]
+        if odd:
+            problems.append(f"{where}: {odd} are not tickers")
+        if row.kind not in TICKER_CHANGE_KINDS:
+            problems.append(f"{where}: unknown kind {row.kind!r}")
+        if row.last_day < row.first_day:
+            problems.append(f"{where}: last_day comes before first_day")
+        if not (row.company.strip() and row.source.strip()):
+            problems.append(f"{where}: company and source must not be empty")
+        if (row.kind == "duplicate") != (row.symbol == ""):
+            problems.append(f"{where}: a duplicate row, and only a duplicate row, has no symbol")
+    same_ticker = table["ticker"].eq(table["ticker"].shift())
+    overlaps = table[same_ticker & (table["first_day"] <= table["last_day"].shift())]
+    for row in overlaps.itertuples():
+        problems.append(f"{row.ticker} from {row.first_day:%Y-%m-%d}: overlaps the row before")
+    if problems:
+        raise ValueError(f"{path.name} has {len(problems)} problems:\n  " + "\n  ".join(problems))
+    return table
+
+
+# The ticker master list joins the spells with the change table. A price download needs
+# one symbol per run of days, and a run per company: the list splits a spell where its
+# label passed to another company, and adds the members that the file leaves out.
+MASTER_COLUMNS = [
+    "ticker",
+    "spell",
+    "first_day",
+    "last_day",
+    "days",
+    "kind",
+    "company",
+    "symbol",
+    "alt_symbols",
+    "shared_symbol",
+]
+TICKER_MASTER_CSV = PROCESSED_DIR / "ticker_master.csv"
+
+
+def master_list(
+    evidence: pd.DataFrame, changes: pd.DataFrame, dates: pd.DatetimeIndex
+) -> pd.DataFrame:
+    """Join each spell with its rows in the change table: the ticker master list.
+
+    evidence comes from spell_evidence (its spell columns and its check), changes from
+    read_ticker_changes, and dates are the membership table's dates. Returns one row
+    per run of days on which one company holds one label, sorted by ticker and date:
+        ticker, spell, first_day, last_day, days
+            as in the spell list, except that a spell the change table splits gives
+            one row per part, and a missing company gives a row with no spell
+        kind, company, symbol, alt_symbols
+            from the change table; a spell it leaves alone keeps its label as its
+            symbol, with kind, company and alt_symbols empty
+        shared_symbol
+            True when the symbol stands for more than one company, so one price
+            series cannot serve them all; each label the change table leaves alone
+            counts as one company
+    Raises ValueError, listing every problem, if the change table leaves out a flagged
+    spell, if a spell's rows do not cover it exactly, if a missing company is in fact
+    in the file, or if one company holds two labels on the same day.
+    """
+    dates = pd.DatetimeIndex(dates)
+    spells = evidence[[*SPELL_COLUMNS, "check"]]
+    off = changes[~changes["first_day"].isin(dates) | ~changes["last_day"].isin(dates)]
+    if len(off):
+        raise ValueError(
+            "the change table has days the membership table lacks: "
+            + ", ".join(f"{r.ticker} from {r.first_day:%Y-%m-%d}" for r in off.itertuples())
+        )
+    position = pd.Series(np.arange(len(dates)), index=dates)
+    problems = []
+
+    # Put each row with the spell it falls in; a missing company must have no spell then.
+    parts: dict[tuple[str, int], list] = {}
+    for row in changes.itertuples(index=False):
+        where = f"{row.ticker} {row.first_day:%Y-%m-%d}..{row.last_day:%Y-%m-%d}"
+        own = spells[spells["ticker"] == row.ticker]
+        touching = own[(own["first_day"] <= row.last_day) & (own["last_day"] >= row.first_day)]
+        if row.kind == "missing":
+            if len(touching):
+                problems.append(f"{where}: marked missing, but the file lists {row.ticker} then")
+            continue
+        holding = touching[
+            (touching["first_day"] <= row.first_day) & (touching["last_day"] >= row.last_day)
+        ]
+        if len(holding) != 1:
+            problems.append(f"{where}: not inside one spell of {row.ticker}")
+            continue
+        parts.setdefault((row.ticker, int(holding["spell"].iloc[0])), []).append(row)
+
+    def day_after(day: pd.Timestamp) -> pd.Timestamp | None:
+        i = position[day] + 1
+        return dates[i] if i < len(dates) else None
+
+    def record(row, spell):
+        decision = (row.kind, row.company, row.symbol, row.alt_symbols)
+        return (row.ticker, spell, row.first_day, row.last_day, *decision)
+
+    records = []
+    for spell in spells.itertuples(index=False):
+        name = f"{spell.ticker}#{spell.spell}"
+        rows = sorted(parts.get((spell.ticker, spell.spell), []), key=lambda r: r.first_day)
+        if not rows:
+            if spell.check:
+                problems.append(f"{name}: flagged, but the change table has no row for it")
+            unchanged = ("", "", spell.ticker, "")  # kind, company, symbol, alt_symbols
+            records.append((spell.ticker, spell.spell, spell.first_day, spell.last_day, *unchanged))
+            continue
+        # The rows must tile the spell: the first starts on its first day, each next one
+        # on the day after the one before ends, and the last ends on its last day.
+        starts = [row.first_day for row in rows]
+        expected = [spell.first_day, *(day_after(row.last_day) for row in rows[:-1])]
+        if starts != expected or rows[-1].last_day != spell.last_day:
+            problems.append(f"{name}: its rows do not cover the spell exactly")
+        records += [record(row, spell.spell) for row in rows]
+    records += [record(row, pd.NA) for row in changes[changes["kind"] == "missing"].itertuples()]
+
+    columns = [c for c in MASTER_COLUMNS if c not in ("days", "shared_symbol")]
+    master = pd.DataFrame(records, columns=columns)
+    master["spell"] = master["spell"].astype("Int64")
+    first, last = position[master["first_day"]].to_numpy(), position[master["last_day"]].to_numpy()
+    master.insert(4, "days", last - first + 1)
+
+    # A company is named by the change table, or else by its label.
+    company = master["company"].where(master["company"] != "", master["ticker"])
+    held = master.assign(holder=company)[master["kind"] != "duplicate"]
+    held = held.sort_values(["holder", "first_day"])
+    same_holder = held["holder"].eq(held["holder"].shift())
+    clash = same_holder & (held["first_day"] <= held["last_day"].shift())
+    before = held["ticker"].shift()
+    for row, other in zip(held[clash].itertuples(), before[clash]):
+        problems.append(
+            f"{row.holder}: holds {other} and {row.ticker} at once, from {row.first_day:%Y-%m-%d}"
+        )
+    if problems:
+        raise ValueError(
+            f"the change table does not fit the spells ({len(problems)} problems):\n  "
+            + "\n  ".join(problems)
+        )
+
+    priced = master["symbol"] != ""
+    companies_per_symbol = company[priced].groupby(master.loc[priced, "symbol"]).nunique()
+    master["shared_symbol"] = master["symbol"].map(companies_per_symbol).fillna(0).gt(1)
+    return master.sort_values(["ticker", "first_day"], ignore_index=True)[MASTER_COLUMNS]

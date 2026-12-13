@@ -1,0 +1,162 @@
+ticker,first_day,last_day,kind,company,symbol,alt_symbols,source,note
+AABA,2010-01-04,2017-06-16,later_label,Altaba (Yahoo! until 2017),AABA,YHOO,changes 2017-06-19,"traded as YHOO; became Altaba (AABA) when Verizon bought Yahoo's business, and wound up in 2019"
+ABC,2010-01-04,2023-08-29,rename,Cencora (AmerisourceBergen until 2023),COR,ABC,list (COR joined 2001-08-30),"AmerisourceBergen became Cencora and took the label COR on 30 Aug 2023; the vendor's COR before 2021 may be CoreSite Realty, another company"
+ACE,2010-07-15,2016-01-14,missing,Chubb Limited (ACE until 2016),CB,ACE,changes 2010-07-14; list (CB joined 2010-07-15),ACE joined in Jul 2010; the file leaves it out because its later label CB collides with Chubb Corp.'s
+ACS,2010-01-04,2010-02-05,checked,Affiliated Computer Services (bought by Xerox in 2010),ACS,,own knowledge,Wikipedia's changes table has no row for its removal
+AGN,2010-01-04,2015-03-16,reuse,"Allergan Inc. (the old Allergan, bought by Actavis in 2015)",AGN,,changes 2015-03-23,"Actavis bought Allergan Inc. on 17 Mar 2015, then took its name and, in Jun 2015, its label"
+AGN,2015-03-17,2020-05-11,reuse,"Allergan plc (Watson Pharmaceuticals until 2013, Actavis until 2015)",AGN,WPI ACT,changes 2015-03-23; changes 2020-05-12,"Actavis, which kept the index position; AbbVie bought it in May 2020"
+AMCR,2019-06-07,2019-06-10,merger,Bemis (merged into Amcor in 2019),BMS,,changes 2019-06-07; changes 2019-06-11,S&P re-added Bemis on 7 Jun 2019 and swapped it for Amcor plc on 11 Jun; the file labels both AMCR
+AMCR,2019-06-11,2026-08-18,merger,Amcor,AMCR,,changes 2019-06-11; list (AMCR joined 2019-06-07),"Amcor plc, a new security"
+ANRZQ,2011-06-02,2012-10-01,later_label,Alpha Natural Resources (bankrupt in 2015),ANRZQ,ANR,changes 2011-06-01; changes 2012-10-02,traded as ANR; ANRZQ is its label after the bankruptcy
+ANTM,2010-01-04,2022-06-27,rename,"Elevance Health (WellPoint until 2014, Anthem until 2022)",ELV,WLP ANTM,list (ELV joined 2002-07-25),traded as WLP until Dec 2014 and as ANTM until 27 Jun 2022
+APTV,2012-12-24,2026-08-18,later_label,Aptiv (Delphi Automotive until 2017),APTV,DLPH,changes 2012-12-21,traded as DLPH; Delphi Automotive became Aptiv (APTV) in Dec 2017
+ARNC,2010-01-04,2020-04-03,rename,"Howmet Aerospace (Alcoa until 2016, Arconic until 2020)",HWM,AA ARNC,changes 2016-11-01; changes 2020-04-01,Alcoa Inc. became Arconic (ARNC) on 1 Nov 2016 and Howmet (HWM) on 1 Apr 2020; the labels AA and ARNC then passed to spun-off companies
+ATGE,2010-01-04,2012-09-28,later_label,Adtalem Global Education (DeVry until 2017),ATGE,DV,changes 2012-10-01,traded as DV; DeVry became Adtalem (ATGE) in 2017
+BALL,2022-05-10,2026-08-18,rename,Ball Corporation,BALL,BLL,list (BALL joined 1984-10-31),continues BLL
+BBT,2010-01-04,2019-12-06,rename,Truist Financial (BB&T until 2019),TFC,BBT,list (TFC joined 1997-12-04),BB&T bought SunTrust and became Truist (TFC) in Dec 2019
+BBWI,2021-08-03,2024-09-30,rename,Bath & Body Works (L Brands until 2021),BBWI,LB,changes 2024-10-01,continues LB
+BDK,2010-01-04,2010-03-12,checked,Black & Decker (merged with Stanley Works in 2010),BDK,,own knowledge,Wikipedia's changes table has no row for its removal
+BHGE,2010-01-04,2017-07-03,reuse,"Baker Hughes Inc. (the old Baker Hughes, merged with GE Oil & Gas in 2017)",BHI,,changes 2017-07-07,traded as BHI; the file uses the label of the company it merged into on 3 Jul 2017
+BHGE,2017-07-04,2019-10-17,reuse,"Baker Hughes (Baker Hughes, a GE company until 2019)",BKR,BHGE,changes 2017-07-07; list (BKR joined 2017-07-07),"the merged company, a new security; renamed Baker Hughes (BKR) in Oct 2019"
+BK,2010-01-04,2026-05-20,rename,BNY (Bank of New York Mellon),BNY,BK,list (BNY joined 1995-03-31),the label changed from BK to BNY on 21 May 2026
+BKR,2019-10-18,2026-08-18,rename,"Baker Hughes (Baker Hughes, a GE company until 2019)",BKR,BHGE,list (BKR joined 2017-07-07),continues BHGE's second part
+BLL,2010-01-04,2022-05-09,rename,Ball Corporation,BALL,BLL,list (BALL joined 1984-10-31),the label changed from BLL to BALL on 10 May 2022
+BMS,2010-01-04,2014-12-04,checked,Bemis (merged into Amcor in 2019),BMS,,changes 2014-12-05; changes 2019-06-07,the same company as the first days of AMCR#1
+BNI,2010-01-04,2010-02-15,checked,Burlington Northern Santa Fe (bought by Berkshire Hathaway in 2010),BNI,,list (BRK.B joined 2010-02-16),Berkshire took its place the next day; Wikipedia's changes table has no row
+BNY,2026-05-21,2026-08-18,rename,BNY (Bank of New York Mellon),BNY,BK,list (BNY joined 1995-03-31),continues BK
+BRK.B,2010-02-16,2026-08-18,checked,Berkshire Hathaway class B,BRK.B,,list (BRK.B joined 2010-02-16),"no changes row adds it; the list page agrees with the file, and Tiingo may write the label BRK-B"
+BTUUQ,2010-01-04,2014-09-19,later_label,"Peabody Energy (the old shares, cancelled in 2017)",BTUUQ,BTU,changes 2014-09-20,traded as BTU; the vendor's BTU is probably the new Peabody listed in 2017
+CB,2010-01-04,2016-01-14,reuse,"Chubb Corporation (the old Chubb, bought by ACE in 2016)",CB,,changes 2016-01-19,ACE bought Chubb Corp. on 14 Jan 2016 and took its name and label
+CB,2016-01-15,2026-08-18,reuse,Chubb Limited (ACE until 2016),CB,ACE,changes 2010-07-14; changes 2016-01-19; list (CB joined 2010-07-15),"ACE, renamed Chubb Limited"
+CBS,2010-01-04,2019-12-04,rename,"Paramount Global (CBS until 2019, ViacomCBS until 2022)",PARA,CBS VIAC,own knowledge,"CBS absorbed Viacom and became ViacomCBS (VIAC) in Dec 2019, then Paramount Global (PARA) in Feb 2022"
+CCE,2010-01-04,2010-10-01,reuse,"Coca-Cola Enterprises (the old CCE, whose North American business Coca-Cola bought in 2010)",CCE,,own knowledge (no Wikipedia row),"unverified: Coca-Cola bought the old CCE's North American business in Oct 2010, and a new company took the label"
+CCE,2010-10-04,2016-05-30,reuse,"Coca-Cola Enterprises (the new CCE, merged into Coca-Cola European Partners in 2016)",CCE,CCEP,changes 2016-05-31; own knowledge,the European bottler; merged into Coca-Cola European Partners (CCEP) in May 2016
+CCEP,2016-01-04,2016-05-30,duplicate,"Coca-Cola Enterprises (the new CCE, merged into Coca-Cola European Partners in 2016)",,,changes 2016-05-31,"CCEP did not exist before 28 May 2016, and S&P removed CCE on 31 May without adding it; the file lists it beside CCE"
+CDAY,2021-09-20,2024-01-31,rename,Dayforce (Ceridian until 2024),DAY,CDAY,changes 2021-09-20,Ceridian became Dayforce (DAY) in Feb 2024
+CEG,2010-01-04,2012-03-12,reuse,Constellation Energy Group (bought by Exelon in 2012),CEG,,changes 2012-03-13,a different company from CEG#2
+CEG,2022-02-02,2026-08-18,reuse,Constellation Energy (spun off from Exelon in 2022),CEG,,changes 2022-02-02; list (CEG joined 2022-02-02),a different company from CEG#1
+COG,2010-01-04,2021-10-01,rename,Coterra Energy (Cabot Oil & Gas until 2021),CTRA,COG,own knowledge,Cabot Oil & Gas bought Cimarex and became Coterra (CTRA) in Oct 2021
+COR,2023-08-30,2026-08-18,rename,Cencora (AmerisourceBergen until 2023),COR,ABC,list (COR joined 2001-08-30),continues ABC; the list page dates it from AmerisourceBergen's joining
+CPAY,2024-03-25,2026-08-18,rename,Corpay (FleetCor until 2024),CPAY,FLT,list (CPAY joined 2018-06-20),continues FLT
+CPRI,2016-01-04,2018-09-18,duplicate,Capri Holdings (Michael Kors until 2018),,,changes 2013-11-13,the file lists CPRI beside KORS on these days; it is the same company
+CPRI,2018-09-19,2020-05-11,rename,Capri Holdings (Michael Kors until 2018),CPRI,KORS,changes 2020-05-12,continues KORS
+CTL,2010-01-04,2020-09-17,rename,Lumen Technologies (CenturyLink until 2020),LUMN,CTL,changes 2023-03-20,CenturyLink became Lumen (LUMN) in Sep 2020
+CTRA,2021-10-04,2026-05-06,rename,Coterra Energy (Cabot Oil & Gas until 2021),CTRA,COG,changes 2026-05-07,continues COG; Devon Energy bought Coterra in May 2026
+D,2010-01-04,2026-08-18,checked,Dominion Energy,D,,list (D joined 2016-11-30),"no changes row adds or removes it in the study, so the file's unbroken membership stands; the list page's date does not fit"
+DAY,2024-02-01,2026-02-06,rename,Dayforce (Ceridian until 2024),DAY,CDAY,changes 2026-02-09,continues CDAY; Thoma Bravo bought Dayforce in Feb 2026
+DD,2010-01-04,2017-08-31,reuse,"E. I. du Pont de Nemours (the old DuPont, merged into DowDuPont in 2017)",DD,,changes 2017-09-01,a different company from DD#2
+DD,2019-06-03,2026-08-18,reuse,"DuPont de Nemours (Dow Chemical until 2017, DowDuPont until 2019)",DD,DOW DWDP,changes 2019-06-03; list (DD joined 2019-06-03),"DowDuPont renamed: it continues Dow Chemical (DOW#1), not the old DuPont (DD#1)"
+DELL,2010-01-04,2013-10-28,reuse,Dell Inc. (taken private in 2013),DELL,,changes 2013-10-29,a different company from DELL#2
+DELL,2024-09-23,2026-08-18,reuse,Dell Technologies (listed in 2018),DELL,,changes 2024-09-23; list (DELL joined 2024-09-23),a different company from DELL#1
+DISCA,2010-03-01,2022-04-08,rename,Warner Bros. Discovery (Discovery class A until 2022),WBD,DISCA,changes 2022-04-11,Discovery bought WarnerMedia and became Warner Bros. Discovery (WBD) on 11 Apr 2022
+DOC,2024-03-04,2026-08-18,rename,Healthpeak Properties (HCP until 2019),DOC,HCP PEAK,list (DOC joined 2008-03-31),continues PEAK; the list page dates it from HCP's joining
+DOW,2010-01-04,2017-08-31,reuse,"DuPont de Nemours (Dow Chemical until 2017, DowDuPont until 2019)",DD,DOW DWDP,changes 2017-09-01,"S&P treated DowDuPont (DWDP) as Dow Chemical renamed; the label DOW passed to Dow Inc. in 2019, and the vendor may file Dow Chemical's prices under DOW"
+DOW,2019-04-02,2026-08-18,reuse,Dow Inc. (spun off from DowDuPont in 2019),DOW,,changes 2019-04-02; list (DOW joined 2019-04-01),a different company from DOW#1
+DWDP,2017-09-01,2019-05-31,rename,"DuPont de Nemours (Dow Chemical until 2017, DowDuPont until 2019)",DD,DOW DWDP,changes 2017-09-01; changes 2019-06-03,"DowDuPont became DuPont de Nemours (DD) on 3 Jun 2019, after spinning off Dow Inc. and Corteva"
+DXC,2010-01-04,2015-11-30,reuse,Computer Sciences (merged into DXC Technology in 2017),CSC,DXC,changes 2015-12-01,"traded as CSC; the file uses the label of DXC Technology, which CSC became part of in Apr 2017"
+DXC,2017-04-04,2023-09-29,reuse,DXC Technology,DXC,,changes 2017-04-04; changes 2023-10-03,a different company from DXC#1
+ECHO,2026-06-24,2026-08-18,rename,EchoStar,ECHO,SATS,list (ECHO joined 2026-03-23),continues SATS
+EG,2023-07-10,2026-08-18,rename,Everest Group (Everest Re until 2023),EG,RE,list (EG joined 2017-06-19),continues RE
+EKDKQ,2010-01-04,2010-12-17,later_label,"Eastman Kodak (the old shares, cancelled in 2013)",EKDKQ,EK,changes 2010-12-17,traded as EK; the new Kodak trades as KODK
+ELV,2022-06-28,2026-08-18,rename,"Elevance Health (WellPoint until 2014, Anthem until 2022)",ELV,WLP ANTM,list (ELV joined 2002-07-25),continues ANTM; the list page dates it from WellPoint's joining
+EP,2010-01-04,2012-05-24,checked,El Paso Corporation (bought by Kinder Morgan in 2012),EP,,changes 2012-05-17; list (KMI joined 2012-05-25),the changes row is 8 days before the file's date; the list page agrees with the file
+EQR,2010-01-04,2026-08-17,rename,Vivmark Residential (Equity Residential until 2026),VMRK,EQR,changes 2026-08-18; list (VMRK joined 2001-12-03),Equity Residential bought AvalonBay and became Vivmark Residential (VMRK) on 18 Aug 2026
+FB,2013-12-23,2022-06-08,rename,Meta Platforms (Facebook until 2021),META,FB,changes 2013-12-23; list (META joined 2013-12-23),the label changed from FB to META on 9 Jun 2022
+FCPT,2015-11-10,2015-11-16,checked,Four Corners Property Trust (spun off from Darden),FCPT,,own knowledge,held for five days after the spin-off; Wikipedia leaves out such short stays
+FCX,2010-01-04,2026-08-18,checked,Freeport-McMoRan,FCX,,list (FCX joined 2011-07-01),"no changes row adds or removes it in the study, so the file's unbroken membership stands; the list page's date does not fit"
+FI,2023-06-07,2025-11-10,rename,Fiserv,FISV,FI,list (FISV joined 2001-04-02),Fiserv's label from 7 Jun 2023 to 10 Nov 2025
+FISV,2010-01-04,2023-06-06,rename,Fiserv,FISV,FI,list (FISV joined 2001-04-02),"traded as FI from 7 Jun 2023 to 10 Nov 2025, then as FISV again"
+FISV,2025-11-11,2026-08-18,rename,Fiserv,FISV,FI,list (FISV joined 2001-04-02),"the same company as FISV#1, back under its old label"
+FLT,2018-06-20,2024-03-22,rename,Corpay (FleetCor until 2024),CPAY,FLT,changes 2018-06-20; list (CPAY joined 2018-06-20),FleetCor became Corpay (CPAY) in Mar 2024
+FOX,2015-09-21,2019-03-18,reuse,Twenty-First Century Fox class B,TFCF,FOX,changes 2015-09-18; changes 2019-03-20,"Twenty-First Century Fox's class B share, relabelled TFCF on 19 Mar 2019"
+FOX,2019-03-19,2026-08-18,reuse,Fox Corporation class B,FOX,,changes 2019-03-19; list (FOX joined 2019-03-19),Fox Corporation's class B share took the label
+FOXA,2010-01-04,2019-03-18,reuse,Twenty-First Century Fox class A (News Corp until 2013),TFCFA,NWSA FOXA,changes 2013-07-01; changes 2019-03-20,"News Corp, renamed Twenty-First Century Fox (FOXA) in Jun 2013 and relabelled TFCFA on 19 Mar 2019; Disney bought it the next day"
+FOXA,2019-03-19,2026-08-18,reuse,Fox Corporation class A,FOXA,,changes 2019-03-19; list (FOXA joined 2019-03-19),"Fox Corporation, spun off on 19 Mar 2019, took the label"
+GAS,2010-01-04,2011-12-09,reuse,Nicor (bought by AGL Resources in 2011),GAS,,changes 2011-12-12,a different company from GAS#2
+GAS,2011-12-13,2016-06-30,reuse,AGL Resources (bought by Southern Company in 2016),GAS,ATG,changes 2011-12-12; changes 2016-07-01,AGL traded as ATG and took the label GAS when it bought Nicor
+GEN,2022-11-08,2026-08-18,rename,"Gen Digital (Symantec until 2019, NortonLifeLock until 2022)",GEN,SYMC NLOK,list (GEN joined 2003-03-25),continues NLOK
+GL,2019-08-08,2026-08-18,rename,Globe Life (Torchmark until 2019),GL,TMK,list (GL joined 1989-04-30),continues TMK
+GOOG,2014-04-03,2026-08-18,checked,Alphabet class C,GOOG,,changes 2014-04-03; list (GOOG joined 2014-04-03),the class C share issued on 3 Apr 2014; Wikipedia's row records class A's new label instead
+GOOGL,2010-01-04,2026-08-18,later_label,Alphabet class A (Google until 2015),GOOGL,GOOG,changes 2014-04-03; list (GOOGL joined 2006-04-03),"class A traded as GOOG until 2 Apr 2014; GOOG has been the class C label since, and the vendor may file class A's earlier prices under it"
+HCP,2010-01-04,2019-11-04,rename,Healthpeak Properties (HCP until 2019),DOC,HCP PEAK,list (DOC joined 2008-03-31),HCP became Healthpeak (PEAK) in Nov 2019 and took the label DOC when it bought Physicians Realty in Mar 2024; the vendor's DOC before then may be Physicians Realty
+HRS,2010-01-04,2019-05-31,rename,L3Harris Technologies (Harris until 2019),LHX,HRS,list (LHX joined 2008-09-22),Harris merged with L3 and became L3Harris (LHX) in mid-2019
+HSH,2010-01-04,2012-06-28,later_label,Hillshire Brands (Sara Lee until 2012),HSH,SLE,changes 2012-06-29,traded as SLE; Sara Lee became Hillshire Brands (HSH) on 28 Jun 2012
+HUM,2010-01-04,2026-08-18,checked,Humana,HUM,,list (HUM joined 2012-12-10),"no changes row adds or removes it in the study, so the file's unbroken membership stands; the list page's date does not fit"
+HWM,2020-04-06,2026-08-18,rename,"Howmet Aerospace (Alcoa until 2016, Arconic until 2020)",HWM,AA ARNC,changes 2020-04-01,continues ARNC; Howmet stayed in the index
+IQV,2017-08-29,2026-08-18,later_label,IQVIA (QuintilesIMS until 2017),IQV,Q,changes 2017-08-29; changes 2017-11-15,QuintilesIMS traded as Q until 14 Nov 2017; the label Q now belongs to Qnity (Q#2)
+IR,2010-11-17,2020-03-02,reuse,Trane Technologies (Ingersoll-Rand until 2020),TT,IR,changes 2010-11-17; changes 2020-03-03; list (TT joined 2010-11-17),"Ingersoll-Rand, renamed Trane Technologies (TT) on 2 Mar 2020"
+IR,2020-03-03,2026-08-18,reuse,Ingersoll Rand Inc. (Gardner Denver until 2020),IR,GDI,changes 2020-03-03; list (IR joined 2020-03-03),Gardner Denver bought Ingersoll-Rand's industrial business and took its name and label
+J,2019-12-10,2026-08-18,rename,Jacobs Solutions (Jacobs Engineering until 2019),J,JEC,list (J joined 2007-10-26),continues JEC
+JAVA,2010-01-04,2010-01-26,checked,Sun Microsystems (bought by Oracle in 2010),JAVA,SUNW,own knowledge,Wikipedia's changes table has no row for its removal
+JCI,2010-01-04,2016-09-05,reuse,"Johnson Controls Inc. (the old Johnson Controls, bought by Tyco in 2016)",JCI,,changes 2016-09-06,Tyco bought Johnson Controls Inc. on 2 Sep 2016 and took its name and label
+JCI,2016-09-06,2026-08-18,reuse,Johnson Controls International (Tyco International until 2016),JCI,TYC,changes 2016-09-06; list (JCI joined 2010-08-27),"Tyco, renamed Johnson Controls International"
+JEC,2010-01-04,2019-12-09,rename,Jacobs Solutions (Jacobs Engineering until 2019),J,JEC,list (J joined 2007-10-26),the label changed from JEC to J in Dec 2019
+JOY,2011-02-28,2015-10-07,later_label,Joy Global (bought by Komatsu in 2017),JOY,JOYG,changes 2011-02-25; changes 2015-10-07,joined as JOYG on the Nasdaq and left as JOY
+KDP,2010-01-04,2018-06-29,later_label,Keurig Dr Pepper (Dr Pepper Snapple Group until 2018),KDP,DPS,changes 2018-07-02,traded as DPS; became Keurig Dr Pepper (KDP) in Jul 2018
+KDP,2022-06-21,2026-08-18,checked,Keurig Dr Pepper (Dr Pepper Snapple Group until 2018),KDP,DPS,changes 2022-06-21,"the same company as KDP#1, back in the index"
+KMI,2012-05-25,2026-08-18,checked,Kinder Morgan,KMI,,changes 2012-05-17; list (KMI joined 2012-05-25),the changes row is 8 days before the file's date; the list page agrees with the file
+KORS,2013-11-13,2018-09-18,rename,Capri Holdings (Michael Kors until 2018),CPRI,KORS,changes 2013-11-13,Michael Kors became Capri Holdings (CPRI) in Jan 2019; the file switches to CPRI on 19 Sep 2018
+LB,2010-01-04,2021-08-02,rename,Bath & Body Works (L Brands until 2021),BBWI,LB,changes 2024-10-01,L Brands spun off Victoria's Secret and became Bath & Body Works (BBWI) in Aug 2021
+LDOS,2010-01-04,2013-09-20,later_label,Leidos (SAIC until 2013),LDOS,SAI,changes 2013-09-20,traded as SAI; SAIC became Leidos (LDOS) in Sep 2013
+LDOS,2019-08-09,2026-08-18,checked,Leidos (SAIC until 2013),LDOS,SAI,changes 2019-08-09,"the same company as LDOS#1, back in the index"
+LHX,2019-06-03,2026-08-18,rename,L3Harris Technologies (Harris until 2019),LHX,HRS,list (LHX joined 2008-09-22),continues HRS
+LIN,2018-11-06,2026-08-18,merger,Linde plc,LIN,,list (LIN joined 1992-07-01),continues PX's position; the file has no member for it from 31 Oct to 5 Nov 2018
+LRCX,2012-06-05,2026-08-18,checked,Lam Research,LRCX,,changes 2012-06-05; list (LRCX joined 2012-06-29),the changes row agrees with the file; the list page's date does not
+LUMN,2020-09-18,2023-03-17,rename,Lumen Technologies (CenturyLink until 2020),LUMN,CTL,changes 2023-03-20,continues CTL
+MBC,2022-12-15,2022-12-16,missing,MasterBrand (spun off from Fortune Brands),MBC,,changes 2022-12-15; changes 2022-12-19,held for two days after the spin-off; the file leaves it out
+MDLZ,2010-01-04,2026-08-18,later_label,Mondelez International (Kraft Foods until 2012),MDLZ,KFT,changes 2012-10-02; list (MDLZ joined 2012-10-02),traded as KFT; Kraft Foods became Mondelez (MDLZ) on 2 Oct 2012
+META,2022-06-09,2026-08-18,rename,Meta Platforms (Facebook until 2021),META,FB,list (META joined 2013-12-23),continues FB; the list page dates it from Facebook's joining
+MMC,2010-01-04,2026-01-13,rename,Marsh McLennan,MRSH,MMC,list (MRSH joined 1987-08-31),the label changed from MMC to MRSH on 14 Jan 2026
+MRSH,2026-01-14,2026-08-18,rename,Marsh McLennan,MRSH,MMC,list (MRSH joined 1987-08-31),continues MMC
+MWV,2010-01-04,2015-07-01,merger,MeadWestvaco (merged with RockTenn into WestRock in 2015),MWV,,own knowledge (no Wikipedia row),the file swaps MWV for WRK on 2 Jul 2015
+MYL,2010-01-04,2020-11-16,merger,Mylan (merged with Upjohn into Viatris in 2020),MYL,VTRS,list (VTRS joined 2004-04-23),Mylan holders got Viatris shares one for one in Nov 2020; no changes row
+NE,2011-01-18,2015-07-17,checked,Noble Corporation (bankrupt in 2020),NE,NEBLQ,changes 2015-07-20,no changes row adds it in Jan 2011; the vendor's NE may be the Noble that relisted in 2021
+NLOK,2019-11-05,2022-11-07,rename,"Gen Digital (Symantec until 2019, NortonLifeLock until 2022)",GEN,SYMC NLOK,list (GEN joined 2003-03-25),"the middle label of SYMC, NLOK, GEN"
+NRG,2010-01-29,2026-08-18,checked,NRG Energy,NRG,,list (NRG joined 2010-01-29),no changes row adds it; the list page agrees with the file
+NWSA,2013-07-01,2026-08-18,checked,News Corp class A (spun off in 2013),NWSA,,changes 2013-07-01; list (NWSA joined 2013-08-01),"the changes row, which names 21st Century Fox, agrees with the file's date; the list page's does not"
+OKE,2010-03-15,2026-08-18,checked,Oneok,OKE,,list (OKE joined 2010-03-15),no changes row adds it; the list page agrees with the file
+PARA,2022-02-17,2025-08-07,merger,"Paramount Global (CBS until 2019, ViacomCBS until 2022)",PARA,CBS VIAC,list (SKYD joined 1994-09-30),"merged with Skydance on 7 Aug 2025 into Paramount Skydance (PSKY), a new security; Wikipedia has no row for the switch"
+PBG,2010-01-04,2010-02-26,checked,Pepsi Bottling Group (bought by PepsiCo in 2010),PBG,,own knowledge,Wikipedia's changes table has no row for its removal
+PEAK,2019-11-05,2024-03-01,rename,Healthpeak Properties (HCP until 2019),DOC,HCP PEAK,list (DOC joined 2008-03-31),"the middle label of HCP, PEAK, DOC"
+PKI,2010-01-04,2023-05-15,rename,Revvity (PerkinElmer until 2023),RVTY,PKI,list (RVTY joined 1985-05-31),PerkinElmer became Revvity (RVTY) in May 2023
+PSKY,2025-08-08,2026-08-18,rename,Paramount Skydance,SKYD,PSKY,list (SKYD joined 1994-09-30),"the list page of Dec 2026 shows it as SKYD and dates it from the old position, so S&P kept PARA's place"
+PSX,2012-05-01,2026-08-18,checked,Phillips 66,PSX,,changes 2012-04-23; list (PSX joined 2012-05-01),the changes row is 8 days before the file's date; the list page agrees with the file
+PX,2010-01-04,2018-10-30,merger,Praxair (merged with Linde AG into Linde plc in 2018),PX,LIN,list (LIN joined 1992-07-01),no changes row; the list page dates Linde plc from Praxair's joining
+Q,2010-01-04,2011-03-31,reuse,Qwest Communications (bought by CenturyLink in 2011),Q,,changes 2011-03-31,a different company from Q#2
+Q,2025-11-03,2026-08-18,reuse,Qnity Electronics (spun off from DuPont in 2025),Q,,changes 2025-11-03; list (Q joined 2025-11-03),a different company from Q#1
+QLGC,2010-01-04,2011-01-17,checked,QLogic,QLGC,,own knowledge,Wikipedia's changes table has no row for its removal in Jan 2011
+RE,2017-06-19,2023-07-07,rename,Everest Group (Everest Re until 2023),EG,RE,changes 2017-06-19; list (EG joined 2017-06-19),Everest Re became Everest Group (EG) in Jul 2023
+RSHCQ,2010-01-04,2011-06-30,later_label,RadioShack (bankrupt in 2015),RSHCQ,RSH,changes 2011-06-30,traded as RSH; RSHCQ is its label after the bankruptcy
+RTX,2020-04-03,2026-08-18,rename,"RTX (United Technologies until 2020, Raytheon Technologies until 2023)",RTX,UTX,list (RTX joined 1957-03-04),continues UTX
+RVTY,2023-05-16,2026-08-18,rename,Revvity (PerkinElmer until 2023),RVTY,PKI,list (RVTY joined 1985-05-31),continues PKI
+SATS,2026-03-23,2026-06-23,rename,EchoStar,ECHO,SATS,changes 2026-03-23; list (ECHO joined 2026-03-23),the label changed from SATS to ECHO on 24 Jun 2026; the vendor's ECHO before 2022 may be Echo Global Logistics
+SNDK,2010-01-04,2016-05-11,reuse,SanDisk (bought by Western Digital in 2016),SNDK,,changes 2016-05-13,a different company from SNDK#2
+SNDK,2025-11-28,2026-08-18,reuse,Sandisk (spun off from Western Digital in 2025),SNDK,,changes 2025-11-28; list (SNDK joined 2025-11-28),a different company from SNDK#1
+SRE,2010-01-04,2026-08-18,checked,Sempra,SRE,,list (SRE joined 2017-03-17),"no changes row adds or removes it in the study, so the file's unbroken membership stands; the list page's date does not fit"
+SUNEQ,2010-01-04,2011-12-16,later_label,SunEdison (MEMC Electronic Materials until 2013; bankrupt in 2016),SUNEQ,WFR SUNE,changes 2011-12-16,"traded as WFR; became SunEdison (SUNE) in 2013, and SUNEQ is its label after the bankruptcy"
+SVU,2010-01-04,2012-04-30,checked,Supervalu,SVU,,changes 2012-04-23; list (PSX joined 2012-05-01),"the changes row is 8 days before the file's date, which fits the Phillips 66 spin-off on 1 May 2012"
+SW,2024-07-08,2026-08-18,merger,Smurfit Westrock,SW,,list (SW joined 2024-07-08),replaced WRK on 8 Jul 2024; no changes row
+SYMC,2010-01-04,2019-11-04,rename,"Gen Digital (Symantec until 2019, NortonLifeLock until 2022)",GEN,SYMC NLOK,list (GEN joined 2003-03-25),Symantec became NortonLifeLock (NLOK) in Nov 2019 and Gen Digital (GEN) in Nov 2022; the vendor's GEN before then may be Genesis Healthcare
+TFC,2019-12-09,2026-08-18,rename,Truist Financial (BB&T until 2019),TFC,BBT,list (TFC joined 1997-12-04),continues BBT; the list page dates it from BB&T's joining
+TFCF,2019-03-19,2019-03-19,missing,Twenty-First Century Fox class B,TFCF,FOX,changes 2019-03-20,its last day in the index; the file's FOX column holds Fox Corporation that day
+TFCFA,2019-03-19,2019-03-19,missing,Twenty-First Century Fox class A (News Corp until 2013),TFCFA,NWSA FOXA,changes 2019-03-20,its last day in the index; the file's FOXA column holds Fox Corporation that day
+TMK,2010-01-04,2019-08-07,rename,Globe Life (Torchmark until 2019),GL,TMK,list (GL joined 1989-04-30),Torchmark became Globe Life (GL) in Aug 2019
+TMUS,2010-01-04,2013-04-30,later_label,T-Mobile US (MetroPCS until 2013),TMUS,PCS,changes 2013-04-30,traded as PCS; MetroPCS became T-Mobile US (TMUS) on 1 May 2013
+TMUS,2019-07-15,2026-08-18,checked,T-Mobile US (MetroPCS until 2013),TMUS,PCS,changes 2019-07-15,"the same company as TMUS#1, back in the index"
+TROW,2010-01-04,2026-08-18,checked,T. Rowe Price,TROW,,list (TROW joined 2019-07-29),"no changes row adds or removes it in the study, so the file's unbroken membership stands; the list page's date does not fit"
+TT,2020-03-03,2026-08-18,rename,Trane Technologies (Ingersoll-Rand until 2020),TT,IR,list (TT joined 2010-11-17),continues IR's first part
+TYC,2010-08-27,2016-09-05,missing,Johnson Controls International (Tyco International until 2016),JCI,TYC,changes 2010-08-26; changes 2016-09-06; list (JCI joined 2010-08-27),Tyco joined in Aug 2010; the file leaves it out because its later label JCI collides with Johnson Controls Inc.'s
+UA,2016-04-08,2022-06-20,later_label,Under Armour class C,UA,UA.C,changes 2016-04-08; changes 2022-06-21,class C traded as UA.C until Dec 2016
+UAA,2014-05-01,2022-06-20,later_label,Under Armour class A,UAA,UA,changes 2014-05-01; changes 2022-06-21,class A traded as UA until Dec 2016; UA has been the class C label since
+URBN,2010-02-08,2017-03-17,checked,Urban Outfitters,URBN,,changes 2017-03-20,no changes row adds it in Feb 2010
+UTX,2010-01-04,2020-04-02,rename,"RTX (United Technologies until 2020, Raytheon Technologies until 2023)",RTX,UTX,list (RTX joined 1957-03-04),United Technologies bought Raytheon and became Raytheon Technologies (RTX) in Apr 2020
+VIAC,2019-12-05,2022-02-16,rename,"Paramount Global (CBS until 2019, ViacomCBS until 2022)",PARA,CBS VIAC,own knowledge,"the middle label of CBS, VIAC, PARA"
+VIAV,2010-01-04,2013-12-20,later_label,Viavi Solutions (JDS Uniphase until 2015),VIAV,JDSU,changes 2013-12-23,traded as JDSU; JDS Uniphase became Viavi (VIAV) in 2015
+VMRK,2026-08-18,2026-08-18,rename,Vivmark Residential (Equity Residential until 2026),VMRK,EQR,list (VMRK joined 2001-12-03),continues EQR
+VTRS,2020-11-17,2026-08-18,merger,Viatris,VTRS,,list (VTRS joined 2004-04-23),continues MYL's position; the list page dates it from Mylan's joining
+WBD,2022-04-11,2026-08-18,rename,Warner Bros. Discovery (Discovery class A until 2022),WBD,DISCA,changes 2022-04-11,continues DISCA
+WLTW,2016-01-05,2022-01-07,rename,Willis Towers Watson,WTW,WLTW,changes 2016-01-05; changes 2022-01-10,the label changed from WLTW to WTW on 10 Jan 2022; the vendor's WTW before 2018 may be Weight Watchers
+WPI,2010-01-04,2015-03-16,missing,"Allergan plc (Watson Pharmaceuticals until 2013, Actavis until 2015)",AGN,WPI ACT,changes 2015-03-23; own knowledge,"Watson, renamed Actavis (ACT) in Jan 2013; the file leaves it out because its later label AGN collides with Allergan Inc.'s"
+WRK,2015-07-02,2024-07-05,merger,WestRock,WRK,,own knowledge (no Wikipedia row),formed from MeadWestvaco and RockTenn; merged with Smurfit Kappa into Smurfit Westrock (SW) in Jul 2024
+WTW,2022-01-10,2026-08-18,rename,Willis Towers Watson,WTW,WLTW,changes 2022-01-10,continues WLTW
+WYND,2010-01-04,2018-05-30,later_label,"Travel + Leisure (Wyndham Worldwide until 2018, Wyndham Destinations until 2021)",TNL,WYN WYND,changes 2018-05-31,traded as WYN; became Wyndham Destinations (WYND) in 2018 and Travel + Leisure (TNL) in 2021

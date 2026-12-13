@@ -45,6 +45,7 @@ src/alpha101/
     evaluate.py    Phase 3: the three-window test
 tests/             pytest suite
 scripts/           one-off checks
+reference/         hand-checked tables, kept in git
 notebooks/         exploration
 reports/           figures and the write-up
 data/              downloaded and processed data, never committed
@@ -52,4 +53,4 @@ data/              downloaded and processed data, never committed
 
 ## Data
 
-Daily prices come from Tiingo's end-of-day API, with yfinance filling gaps. Index membership comes from [fja05680's S&P 500 history](https://github.com/fja05680/sp500), which keeps the companies that later left the index; the download is pinned to its 7 Sep 2026 update. Each ticker's runs of membership are checked against two Wikipedia pages, pinned to their 7 Dec 2026 revisions: the table of index changes on "Historical components of the S&P 500" and today's members on "List of S&P 500 companies". The API key lives in `.env`, which git ignores.
+Daily prices come from Tiingo's end-of-day API, with yfinance filling gaps. Index membership comes from [fja05680's S&P 500 history](https://github.com/fja05680/sp500), which keeps the companies that later left the index; the download is pinned to its 7 Sep 2026 update. Each ticker's runs of membership are checked against two Wikipedia pages, pinned to their 7 Dec 2026 revisions: the table of index changes on "Historical components of the S&P 500" and today's members on "List of S&P 500 companies". A hand-checked table, `reference/ticker_changes.csv`, says what each run that does not fit means: a renamed company, a ticker that passed to another company, a merger, or a member the file lists twice or leaves out. `scripts/build_tickers.py` joins the runs with that table into the ticker master list, which gives the symbol to download each company's prices under. The API key lives in `.env`, which git ignores.
