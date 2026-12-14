@@ -12,8 +12,10 @@ To build:
 
 from __future__ import annotations
 
+import json
 import re
-from io import StringIO
+import zipfile
+from io import BytesIO, StringIO
 from pathlib import Path
 
 import numpy as np
@@ -591,3 +593,276 @@ def master_list(
     companies_per_symbol = company[priced].groupby(master.loc[priced, "symbol"]).nunique()
     master["shared_symbol"] = master["symbol"].map(companies_per_symbol).fillna(0).gt(1)
     return master.sort_values(["ticker", "first_day"], ignore_index=True)[MASTER_COLUMNS]
+
+
+# Task 1.3: what Tiingo carries.
+# Tiingo publishes a list of every symbol it has prices for, with the first and last day
+# of each. The list needs no key and uses none of the free plan's requests, so it checks
+# every symbol in the master list at once. Tiingo updates it daily: the checks use the
+# copy saved in data/raw/tiingo/ until it is downloaded again.
+TIINGO_DIR = RAW_DIR / "tiingo"
+TIINGO_TICKERS_URL = "https://apimedia.tiingo.com/docs/tiingo/daily/supported_tickers.zip"
+TIINGO_TICKERS_ZIP = TIINGO_DIR / "supported_tickers.zip"
+
+
+def download_tiingo_tickers(path: Path = TIINGO_TICKERS_ZIP, refresh: bool = False) -> Path:
+    """Save Tiingo's list of supported tickers, unless a copy is there."""
+    if path.exists() and not refresh:
+        return path
+    response = requests.get(TIINGO_TICKERS_URL, headers={"User-Agent": USER_AGENT}, timeout=60)
+    response.raise_for_status()
+    if not zipfile.is_zipfile(BytesIO(response.content)):
+        raise ValueError(f"{TIINGO_TICKERS_URL} did not return a zip file")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(response.content)
+    return path
+
+
+TIINGO_TICKER_COLUMNS = ["ticker", "exchange", "assetType", "priceCurrency", "startDate", "endDate"]
+_MAX_LIST_BYTES = 100_000_000  # the list unpacks to about 5 MB; refuse anything far larger
+
+
+def read_tiingo_tickers(path: Path | None = None) -> pd.DataFrame:
+    """Read Tiingo's list of supported tickers, keeping the US stocks.
+
+    Returns one row per file of prices: ticker (as Tiingo spells it), exchange,
+    asset_type, and the first and last day of prices (start, end), sorted by ticker and
+    start. A label that passed from one company to another has one row per company,
+    each with its own days. Mutual funds, and prices in other currencies, are dropped.
+    ETFs stay: the list files some companies as ETFs, such as IHS Markit (INFO).
+    """
+    path = path or TIINGO_TICKERS_ZIP
+    with zipfile.ZipFile(path) as archive:
+        members = archive.infolist()
+        if [member.filename for member in members] != ["supported_tickers.csv"]:
+            raise ValueError(f"{path.name} should hold supported_tickers.csv alone")
+        if members[0].file_size > _MAX_LIST_BYTES:
+            raise ValueError(f"{path.name} unpacks to {members[0].file_size:,} bytes")
+        with archive.open(members[0]) as file:
+            table = pd.read_csv(file, dtype=str, keep_default_na=False)
+    if list(table.columns) != TIINGO_TICKER_COLUMNS:
+        raise ValueError(f"{path.name} has unexpected columns: {list(table.columns)}")
+    stocks = table[
+        table["assetType"].isin(["Stock", "ETF"])
+        & (table["priceCurrency"] == "USD")
+        & (table["startDate"] != "")
+        & (table["endDate"] != "")
+    ]
+    files = pd.DataFrame(
+        {
+            "ticker": stocks["ticker"],
+            "exchange": stocks["exchange"],
+            "asset_type": stocks["assetType"],
+            "start": pd.to_datetime(stocks["startDate"], format="%Y-%m-%d"),
+            "end": pd.to_datetime(stocks["endDate"], format="%Y-%m-%d"),
+        }
+    )
+    return files.sort_values(["ticker", "start"], ignore_index=True)
+
+
+def vendor_symbol(label: str) -> str:
+    """The label as Tiingo spells it: a share class takes a hyphen, so BRK.B is BRK-B."""
+    return label.replace(".", "-")
+
+
+def read_ticker_master(path: Path | None = None) -> pd.DataFrame:
+    """Read the master list that scripts/build_tickers.py saved, with its types restored."""
+    path = path or TICKER_MASTER_CSV
+    table = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if list(table.columns) != MASTER_COLUMNS:
+        raise ValueError(f"{path.name} has unexpected columns: {list(table.columns)}")
+    if not table["shared_symbol"].isin(["True", "False"]).all():
+        raise ValueError(f"{path.name}: shared_symbol must be True or False")
+    for column in ("first_day", "last_day"):
+        table[column] = pd.to_datetime(table[column], format="%Y-%m-%d")
+    table["spell"] = pd.array([int(s) if s else pd.NA for s in table["spell"]], dtype="Int64")
+    table["days"] = table["days"].astype("int64")
+    table["shared_symbol"] = table["shared_symbol"] == "True"
+    return table
+
+
+# The check of the master list against Tiingo's list. A week's slack: a company's last
+# trade and its last day in the index can differ by a few days, as can the first ones.
+COVERAGE_SLACK = pd.Timedelta(days=7)
+COVERAGE_VERDICTS = {
+    "covers": "a file under the symbol spans the row's days, give or take a week",
+    "starts late": "the file that overlaps the row's days starts more than a week into them",
+    "ends early": "the file that overlaps the row's days ends more than a week before they do",
+    "partial": "the file that overlaps the row's days starts late and ends early",
+    "other dates": "Tiingo's files under the symbol all lie outside the row's days",
+    "no file": "Tiingo lists no US stock or ETF under the symbol",
+}
+COVERAGE_COLUMNS = [
+    "ticker",
+    "spell",
+    "first_day",
+    "last_day",
+    "company",
+    "symbol",
+    "vendor",
+    "files",
+    "start",
+    "end",
+    "exchange",
+    "asset_type",
+    "verdict",
+]
+VENDOR_COVERAGE_CSV = PROCESSED_DIR / "vendor_coverage.csv"
+
+
+def vendor_coverage(master: pd.DataFrame, files: pd.DataFrame) -> pd.DataFrame:
+    """Check each master row's symbol against the files in Tiingo's list.
+
+    master comes from master_list or read_ticker_master, files from read_tiingo_tickers.
+    Returns one row per master row that needs prices (a duplicate needs none), in the
+    master list's order: its ticker, spell, days, company and symbol; vendor, the symbol
+    as Tiingo spells it; files, how many files Tiingo has under that label; the start,
+    end, exchange and asset type of the file that best fits the row's days, empty when
+    none overlaps them; and a verdict from COVERAGE_VERDICTS.
+
+    Dates are all the list holds: a file that spans the right days may still hold
+    another company's prices.
+    """
+    by_label = dict(tuple(files.groupby("ticker")))
+    no_files = files.iloc[:0]
+    records = []
+    for row in master[master["symbol"] != ""].itertuples(index=False):
+        vendor = vendor_symbol(row.symbol)
+        mine = by_label.get(vendor, no_files)
+        overlap = mine[(mine["start"] <= row.last_day) & (mine["end"] >= row.first_day)]
+        late = overlap["start"] > row.first_day + COVERAGE_SLACK
+        early = overlap["end"] < row.last_day - COVERAGE_SLACK
+        best = None
+        if mine.empty:
+            verdict = "no file"
+        elif overlap.empty:
+            verdict = "other dates"
+        elif (~late & ~early).any():
+            best, verdict = overlap[~late & ~early].iloc[0], "covers"
+        else:
+            # The overlapping file that shares the most days with the row.
+            ends = overlap["end"].clip(upper=row.last_day)
+            span = ends - overlap["start"].clip(lower=row.first_day)
+            pick = span.idxmax()
+            best = overlap.loc[pick]
+            verdict = {(True, False): "starts late", (False, True): "ends early"}.get(
+                (bool(late[pick]), bool(early[pick])), "partial"
+            )
+        found = (pd.NaT, pd.NaT, "", "")
+        if best is not None:
+            found = (best["start"], best["end"], best["exchange"], best["asset_type"])
+        row_days = (row.ticker, row.spell, row.first_day, row.last_day, row.company, row.symbol)
+        records.append((*row_days, vendor, len(mine), *found, verdict))
+    coverage = pd.DataFrame(records, columns=COVERAGE_COLUMNS)
+    coverage["spell"] = coverage["spell"].astype("Int64")
+    for column in ("start", "end"):
+        coverage[column] = pd.to_datetime(coverage[column])
+    return coverage
+
+
+# Tiingo's API. The key goes in the Authorization header, never in the URL. Each reply
+# is saved once, one file per symbol, so a rerun asks only for what is missing, and
+# task 1.4's download reuses what task 1.3 fetched.
+TIINGO_API = "https://api.tiingo.com/tiingo/daily"
+TIINGO_META_DIR = TIINGO_DIR / "meta"
+TIINGO_PRICES_DIR = TIINGO_DIR / "prices"
+# Prices start two years before the study, so the formulas' look-backs of up to a year
+# (250 trading days) are full on its first day.
+PRICES_START = "2008-01-02"
+
+
+class TiingoRefusal(RuntimeError):
+    """Tiingo refused a request for a reason that stops every later one too: a bad key
+    (HTTP 401 or 403) or the hourly limit (HTTP 429)."""
+
+
+def _tiingo_get(url: str, key: str, params: dict | None = None, session=None) -> requests.Response:
+    """Send one GET request with the key in the header; raise TiingoRefusal on 401, 403, 429."""
+    response = (session or requests).get(
+        url,
+        params=params,
+        headers={"Content-Type": "application/json", "Authorization": f"Token {key}"},
+        timeout=60,
+    )
+    if response.status_code in (401, 403, 429):
+        raise TiingoRefusal(f"Tiingo answered HTTP {response.status_code} for {url}")
+    return response
+
+
+def tiingo_meta_path(symbol: str) -> Path:
+    return TIINGO_META_DIR / f"{vendor_symbol(symbol)}.json"
+
+
+def tiingo_prices_path(symbol: str) -> Path:
+    return TIINGO_PRICES_DIR / f"{vendor_symbol(symbol)}.csv"
+
+
+def download_tiingo_meta(symbol: str, key: str, session=None, refresh: bool = False) -> Path:
+    """Save Tiingo's description of one symbol, unless a copy is there.
+
+    A known symbol gives its name, exchange, and first and last day of prices; an
+    unknown one (HTTP 404) is saved as {"status": 404, "detail": ...}, so a rerun does not
+    ask again. Returns the file.
+    """
+    path = tiingo_meta_path(symbol)
+    if path.exists() and not refresh:
+        return path
+    response = _tiingo_get(f"{TIINGO_API}/{vendor_symbol(symbol)}", key, session=session)
+    if response.status_code == 404:
+        meta = {"status": 404, "detail": response.text[:200]}
+    else:
+        response.raise_for_status()
+        meta = response.json()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(meta, indent=1) + "\n", encoding="utf-8", newline="\n")
+    return path
+
+
+def read_tiingo_meta(symbol: str) -> dict | None:
+    """The saved description of one symbol, or None if it has not been asked for."""
+    path = tiingo_meta_path(symbol)
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def download_tiingo_prices(
+    symbol: str,
+    key: str,
+    session=None,
+    start: str = PRICES_START,
+    end: str = STUDY_END,
+    refresh: bool = False,
+) -> Path | None:
+    """Save one symbol's daily prices from start to end as Tiingo's CSV, unless a copy is there.
+
+    Returns the file, or None if Tiingo has no such symbol (HTTP 404). Raises ValueError
+    if the reply is not a CSV of prices.
+    """
+    path = tiingo_prices_path(symbol)
+    if path.exists() and not refresh:
+        return path
+    response = _tiingo_get(
+        f"{TIINGO_API}/{vendor_symbol(symbol)}/prices",
+        key,
+        params={"startDate": start, "endDate": end, "format": "csv"},
+        session=session,
+    )
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    if not response.text.startswith("date,"):
+        opening = response.text[:80]
+        raise ValueError(f"Tiingo's reply for {symbol} is not a CSV of prices: {opening!r}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(response.content)
+    return path
+
+
+def read_tiingo_prices(symbol: str) -> pd.DataFrame | None:
+    """The saved prices of one symbol, indexed by date, or None if there are none."""
+    path = tiingo_prices_path(symbol)
+    if not path.exists():
+        return None
+    prices = pd.read_csv(path)
+    dates = pd.to_datetime(prices.pop("date").str[:10], format="%Y-%m-%d")
+    prices.index = pd.DatetimeIndex(dates, name="date")
+    return prices
