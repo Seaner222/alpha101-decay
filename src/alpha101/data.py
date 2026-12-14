@@ -866,3 +866,16 @@ def read_tiingo_prices(symbol: str) -> pd.DataFrame | None:
     dates = pd.to_datetime(prices.pop("date").str[:10], format="%Y-%m-%d")
     prices.index = pd.DatetimeIndex(dates, name="date")
     return prices
+
+
+def frozen_days(prices: pd.DataFrame) -> pd.Series:
+    """Mark the days on which no price moved: open, high, low and close all equal the day
+    before's close.
+
+    Tiingo fills such days with the last price when a stock is halted or has stopped
+    trading: SVB's from 10 March 2023, when it was halted, and XTO's for years after its
+    takeover. A price on a frozen day was never there to trade at. The first day is never
+    frozen, having no day before it.
+    """
+    before = prices["close"].shift()
+    return prices[["open", "high", "low", "close"]].eq(before, axis=0).all(axis=1)

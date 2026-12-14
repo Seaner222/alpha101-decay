@@ -244,3 +244,21 @@ def test_a_bad_key_or_the_hourly_limit_stops_everything(tiingo_dirs, status):
     with pytest.raises(data.TiingoRefusal, match=str(status)):
         data.download_tiingo_meta("AAPL", KEY, session=fake)
     assert not (tiingo_dirs / "meta" / "AAPL.json").exists()
+
+
+def test_frozen_days_are_those_on_which_no_price_moved():
+    prices = pd.DataFrame(
+        [
+            (10.0, 10.8, 9.9, 10.5),  # the first day has no day before it
+            (10.5, 11.2, 10.4, 11.0),
+            (11.0, 11.0, 11.0, 11.0),  # frozen: every price is the day before's close
+            (9.0, 9.0, 9.0, 9.0),  # one price all day, but a new one: something traded
+            (9.0, 9.0, 9.0, 9.0),  # frozen
+            (9.5, 9.8, 8.9, 9.0),  # closes where it closed the day before, but it traded
+        ],
+        columns=["open", "high", "low", "close"],
+        index=pd.bdate_range("2023-03-08", periods=6, name="date"),
+    )
+    frozen = data.frozen_days(prices)
+    assert frozen.index.equals(prices.index)
+    assert frozen.tolist() == [False, False, True, False, True, False]

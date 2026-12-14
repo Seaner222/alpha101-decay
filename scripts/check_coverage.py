@@ -11,9 +11,10 @@ data/processed/vendor_coverage.csv.
 
 Part 2 is the plan's own test: twelve companies that left the index, asked about one
 by one. With --ask it sends the requests for names not yet saved: one for each name's
-description and, if Tiingo knows the name, one for its prices, so at most 24, half the
-hourly limit. Each reply is saved in data/raw/tiingo/ and never asked for again.
-Without --ask it reports on the replies already saved.
+description and, if the description lists days of prices, one for its prices, so at most
+24, half the hourly limit. Each reply is saved in data/raw/tiingo/ and never asked for
+again. Without --ask it reports on the replies already saved. reports/vendor_coverage.md
+records what came back on 14 December 2026.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from alpha101.data import (
     VENDOR_COVERAGE_CSV,
     TiingoRefusal,
     download_tiingo_meta,
+    frozen_days,
     download_tiingo_prices,
     download_tiingo_tickers,
     read_ticker_master,
@@ -124,14 +126,15 @@ def check_list(master: pd.DataFrame) -> None:
 
 def ask(key: str) -> int:
     """Part 2's requests: a description for each name not yet asked about, then prices
-    for each name Tiingo knows. Returns the number of requests sent."""
+    for each name whose description lists days of prices. Returns the number sent."""
     sent = 0
     for label, _, _ in DELISTED_TEST:
         if read_tiingo_meta(label) is None:
             download_tiingo_meta(label, key)
             sent += 1
             time.sleep(PAUSE)
-        if "ticker" in read_tiingo_meta(label) and not tiingo_prices_path(label).exists():
+        meta = read_tiingo_meta(label)
+        if "ticker" in meta and meta.get("startDate") and not tiingo_prices_path(label).exists():
             try:
                 download_tiingo_prices(label, key)
             except ValueError as err:
@@ -143,7 +146,8 @@ def ask(key: str) -> int:
 
 def report(master: pd.DataFrame) -> None:
     """Part 2's record: for each name, whose prices Tiingo returns and for which days."""
-    print("\nTwelve companies that left the index, asked about one by one:")
+    print("\nTwelve companies that left the index, asked about one by one.")
+    print("A frozen day repeats the day before's close as its open, high, low and close.")
     for label, ticker, how in DELISTED_TEST:
         meta = read_tiingo_meta(label)
         print(f"\n{label} ({how})")
@@ -153,9 +157,13 @@ def report(master: pd.DataFrame) -> None:
         if "ticker" not in meta:
             print(f"  Tiingo has no such symbol: {meta.get('detail', '')[:100]}")
             continue
+        named = f"{meta.get('name')!r}, on {meta.get('exchangeCode')}"
+        if not meta.get("startDate"):
+            print(f"  Tiingo knows it as {named}, but lists no days of prices for it")
+            continue
         print(
-            f"  Tiingo calls it {meta.get('name')!r}, on {meta.get('exchangeCode')},"
-            f" with prices from {meta.get('startDate')} to {meta.get('endDate')}"
+            f"  Tiingo calls it {named},"
+            f" with prices from {meta['startDate']} to {meta.get('endDate')}"
         )
         prices = read_tiingo_prices(label)
         if prices is None or prices.empty:
@@ -163,27 +171,40 @@ def report(master: pd.DataFrame) -> None:
             continue
         first, last = day(prices.index[0]), day(prices.index[-1])
         print(f"  {len(prices):,} days of prices came back, {first}..{last}")
+        frozen = frozen_days(prices)
+        moves = prices["adjClose"].pct_change().abs()
         rows = master[master["ticker"] == ticker]
         for row in rows.itertuples():
-            inside = prices.loc[row.first_day : row.last_day]
+            inside = prices.loc[row.first_day : row.last_day].index
             who = row.company or ticker
             print(
                 f"  {who}, in the index {day(row.first_day)}..{day(row.last_day)}:"
                 f" prices on {len(inside):,} of its {row.days:,} weekdays"
             )
-        if len(rows) and rows["last_day"].max() < pd.Timestamp(prices.index[-1]):
-            after = prices.loc[rows["last_day"].max() + pd.Timedelta(days=1) :]
-            flat = int(((after["close"] == after["close"].shift()) & (after["volume"] == 0)).sum())
+            if moves.loc[inside].notna().any():
+                stuck = frozen.loc[inside]
+                count = int(stuck.sum())
+                biggest = moves.loc[inside].idxmax()
+                print(
+                    f"    {count} frozen day{'' if count == 1 else 's'}"
+                    + (f", the last on {day(stuck[stuck].index[-1])}" if stuck.any() else "")
+                    + f"; largest one-day move {moves.loc[biggest]:.0%} on {day(biggest)}"
+                )
+        held = prices.loc[: rows["last_day"].max()] if len(rows) else prices.iloc[:0]
+        if len(held) and held.index[-1] < prices.index[-1]:
+            close = held["close"].iloc[-1]
+            after = prices.loc[held.index[-1] + pd.Timedelta(days=1) :]
+            moved = after[after["close"] != close]
+            then = (
+                f"; the first new close is {moved['close'].iloc[0]:g} on {day(moved.index[0])},"
+                f" {moved['close'].iloc[0] / close - 1:+.1%} from its last close in the index"
+                if len(moved)
+                else f"; the close stays at {close:g}"
+            )
             print(
                 f"  after its last day in the index: {len(after):,} days of prices,"
-                f" {flat:,} of them flat with no volume"
+                f" {int(frozen.loc[after.index].sum()):,} of them frozen{then}"
             )
-        moves = prices["adjClose"].pct_change().abs()
-        gaps = prices.index.to_series().diff()
-        print(
-            f"  largest one-day move {moves.max():.0%} on {day(moves.idxmax())};"
-            f" longest gap {gaps.max().days} days, ending {day(gaps.idxmax())}"
-        )
 
 
 def main(argv: list[str]) -> int:
