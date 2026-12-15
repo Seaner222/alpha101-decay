@@ -23,6 +23,7 @@ import pandas as pd
 import requests
 
 from alpha101.config import (
+    PAPER_END,
     PROCESSED_DIR,
     RAW_DIR,
     REFERENCE_DIR,
@@ -773,7 +774,11 @@ PRICES_START = "2008-01-02"
 
 class TiingoRefusal(RuntimeError):
     """Tiingo refused a request for a reason that stops every later one too: a bad key
-    (HTTP 401 or 403) or the hourly limit (HTTP 429)."""
+    (HTTP 401 or 403) or the hourly limit (HTTP 429). status holds the HTTP status."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 def _tiingo_get(url: str, key: str, params: dict | None = None, session=None) -> requests.Response:
@@ -785,7 +790,9 @@ def _tiingo_get(url: str, key: str, params: dict | None = None, session=None) ->
         timeout=60,
     )
     if response.status_code in (401, 403, 429):
-        raise TiingoRefusal(f"Tiingo answered HTTP {response.status_code} for {url}")
+        raise TiingoRefusal(
+            f"Tiingo answered HTTP {response.status_code} for {url}", response.status_code
+        )
     return response
 
 
@@ -840,20 +847,37 @@ def download_tiingo_prices(
     path = tiingo_prices_path(symbol)
     if path.exists() and not refresh:
         return path
-    response = _tiingo_get(
+    response = request_tiingo_prices(symbol, key, session=session, start=start, end=end)
+    if response.status_code == 404:
+        return None
+    response.raise_for_status()
+    return save_tiingo_prices(symbol, response)
+
+
+def request_tiingo_prices(
+    symbol: str, key: str, session=None, start: str = PRICES_START, end: str = STUDY_END
+) -> requests.Response:
+    """Ask once for one symbol's daily prices from start to end, as CSV; return the reply."""
+    return _tiingo_get(
         f"{TIINGO_API}/{vendor_symbol(symbol)}/prices",
         key,
         params={"startDate": start, "endDate": end, "format": "csv"},
         session=session,
     )
-    if response.status_code == 404:
-        return None
-    response.raise_for_status()
+
+
+def save_tiingo_prices(symbol: str, response) -> Path:
+    """Save a reply as the symbol's prices file. Raise ValueError if it is not a CSV of
+    prices. The reply goes to a temporary file first and is then renamed, so a save that
+    is cut short leaves no file for a rerun to mistake for a finished one."""
     if not response.text.startswith("date,"):
         opening = response.text[:80]
         raise ValueError(f"Tiingo's reply for {symbol} is not a CSV of prices: {opening!r}")
+    path = tiingo_prices_path(symbol)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(response.content)
+    part = path.with_name(path.name + ".part")
+    part.write_bytes(response.content)
+    part.replace(path)
     return path
 
 
@@ -879,3 +903,205 @@ def frozen_days(prices: pd.DataFrame) -> pd.Series:
     """
     before = prices["close"].shift()
     return prices[["open", "high", "low", "close"]].eq(before, axis=0).all(axis=1)
+
+
+# Task 1.4: which label to ask Tiingo for, row by row.
+# Asked for a label, Tiingo serves the label's last holder (task 1.3): of the label's files
+# in its list, the one that ends last. A master row is asked for under its own label when
+# that file overlaps its days. The other rows are decided by hand in
+# reference/vendor_labels.csv: a company that Tiingo files under another label, a label
+# that passed to a later company, a file that overlaps the row but is another company's,
+# a company Tiingo lacks, and a file that may hold two companies' prices, which needs
+# checking once it is saved.
+VENDOR_LABELS_CSV = REFERENCE_DIR / "vendor_labels.csv"
+VENDOR_LABEL_COLUMNS = ["ticker", "first_day", "kind", "vendor", "note"]
+VENDOR_LABEL_KINDS = {
+    "relabel": "Tiingo files the company under another label: ask for that one",
+    "check": "ask for the label, then check whose prices came back before using them",
+    "reused": "the label passed to a later company, and Tiingo serves only the last holder",
+    "another": "the file Tiingo serves overlaps the row's days but is another company's",
+    "missing": "no file in Tiingo's list holds the company's prices on the row's days",
+}
+_VENDOR_LABEL = r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*"  # as Tiingo spells it: BRK-B, CAM-RETIRED-514
+
+
+def read_vendor_labels(path: Path | None = None) -> pd.DataFrame:
+    """Read the hand-checked table reference/vendor_labels.csv, sorted by ticker and date.
+
+    One row per master row that cannot simply be asked for under its own label, named by
+    the master row's ticker and first day:
+        kind     one of VENDOR_LABEL_KINDS
+        vendor   the label to ask Tiingo for, as Tiingo spells it: required for relabel and
+                 check, and empty for the other kinds, which have nothing to ask for
+        note     the evidence, in a sentence
+    Raises ValueError, naming every bad row, if a row breaks these rules or comes twice.
+    """
+    path = VENDOR_LABELS_CSV if path is None else Path(path)
+    table = pd.read_csv(path, dtype=str, keep_default_na=False)
+    if list(table.columns) != VENDOR_LABEL_COLUMNS:
+        raise ValueError(f"unexpected columns in {path.name}: {list(table.columns)}")
+    table["first_day"] = pd.to_datetime(table["first_day"], format="%Y-%m-%d")
+    table = table.sort_values(["ticker", "first_day"], ignore_index=True)
+
+    problems = []
+    for row in table.itertuples():
+        where = f"{row.ticker} from {row.first_day:%Y-%m-%d}"
+        if not re.fullmatch(_TICKER, row.ticker):
+            problems.append(f"{where}: {row.ticker!r} is not a ticker")
+        if row.kind not in VENDOR_LABEL_KINDS:
+            problems.append(f"{where}: unknown kind {row.kind!r}")
+        elif (row.kind in ("relabel", "check")) != (row.vendor != ""):
+            problems.append(f"{where}: relabel and check rows, and only those, name a label")
+        if row.vendor and not re.fullmatch(_VENDOR_LABEL, row.vendor):
+            problems.append(f"{where}: {row.vendor!r} is not a label as Tiingo spells it")
+        if not row.note.strip():
+            problems.append(f"{where}: the note must not be empty")
+    twice = table[table.duplicated(["ticker", "first_day"])]
+    for row in twice.itertuples():
+        problems.append(f"{row.ticker} from {row.first_day:%Y-%m-%d}: comes more than once")
+    if problems:
+        raise ValueError(f"{path.name} has {len(problems)} problems:\n  " + "\n  ".join(problems))
+    return table
+
+
+def served_files(files: pd.DataFrame) -> pd.DataFrame:
+    """The file Tiingo serves under each label: of the label's files, the one that ends
+    last, and of two that end on the same day, the one that starts last.
+
+    files comes from read_tiingo_tickers. Returns one row per label, indexed by it, with
+    that file's start, end, exchange and asset_type.
+    """
+    last = files.sort_values(["ticker", "end", "start"]).groupby("ticker").tail(1)
+    return last.set_index("ticker")[["start", "end", "exchange", "asset_type"]]
+
+
+SOURCE_KINDS = {"label": "asked for under its own label", **VENDOR_LABEL_KINDS}
+SOURCE_COLUMNS = [
+    "ticker",
+    "spell",
+    "first_day",
+    "last_day",
+    "company",
+    "symbol",
+    "kind",
+    "vendor",
+    "start",
+    "end",
+    "note",
+]
+PRICE_SOURCES_CSV = PROCESSED_DIR / "price_sources.csv"
+
+
+def price_sources(master: pd.DataFrame, files: pd.DataFrame, labels: pd.DataFrame) -> pd.DataFrame:
+    """Decide which label to ask Tiingo for, for each master row that needs prices.
+
+    master comes from read_ticker_master, files from read_tiingo_tickers and labels from
+    read_vendor_labels. A row the table names takes its kind, label and note from there;
+    any other row is asked for under its own symbol, as Tiingo spells it, with kind
+    "label". Returns one row per master row that needs prices, in the master list's order:
+    its ticker, spell, days, company and symbol; kind, one of SOURCE_KINDS; vendor, the
+    label to ask for, empty when there is none; start and end, the days of the file Tiingo
+    serves under that label; and the table's note.
+    Raises ValueError, listing every problem, if a table row names no master row that
+    needs prices, if a label to ask for is not in Tiingo's list, or if the file Tiingo
+    serves under it misses the row's days: the table must decide each such row.
+    """
+    serving = served_files(files)
+    needed = master[master["symbol"] != ""]
+    keys = list(zip(needed["ticker"], needed["first_day"]))
+    if len(set(keys)) != len(keys):
+        raise ValueError("the master list names a ticker and first day more than once")
+    decided = {(r.ticker, r.first_day): r for r in labels.itertuples(index=False)}
+    problems = [
+        f"{ticker} from {first:%Y-%m-%d}: the table names no master row that needs prices"
+        for ticker, first in sorted(set(decided) - set(keys))
+    ]
+
+    records = []
+    for row in needed.itertuples(index=False):
+        where = f"{row.ticker} from {row.first_day:%Y-%m-%d}"
+        entry = decided.get((row.ticker, row.first_day))
+        if entry is None:
+            kind, vendor, note = "label", vendor_symbol(row.symbol), ""
+        else:
+            kind, vendor, note = entry.kind, entry.vendor, entry.note
+        start = end = pd.NaT
+        if vendor and vendor not in serving.index:
+            problems.append(f"{where}: Tiingo's list has no {vendor}; the table must decide it")
+        elif vendor:
+            start, end = serving.at[vendor, "start"], serving.at[vendor, "end"]
+            if start > row.last_day or end < row.first_day:
+                problems.append(
+                    f"{where}: the file Tiingo serves under {vendor}"
+                    f" ({start:%Y-%m-%d}..{end:%Y-%m-%d}) misses its days;"
+                    " the table must decide it"
+                )
+        records.append(
+            (row.ticker, row.spell, row.first_day, row.last_day, row.company, row.symbol,
+             kind, vendor, start, end, note)
+        )
+    if problems:
+        raise ValueError(
+            f"the master list and the vendor-label table disagree ({len(problems)} problems):\n  "
+            + "\n  ".join(problems)
+        )
+    sources = pd.DataFrame(records, columns=SOURCE_COLUMNS)
+    sources["spell"] = sources["spell"].astype("Int64")
+    for column in ("start", "end"):
+        sources[column] = pd.to_datetime(sources[column])
+    return sources
+
+
+REQUEST_COLUMNS = ["vendor", "rows", "window_days", "days", "check"]
+
+
+def _trading_days(dates: pd.DatetimeIndex, first, last) -> int:
+    """How many of the (sorted) dates fall from first to last, both included."""
+    if pd.isna(first) or pd.isna(last) or first > last:
+        return 0
+    return int(dates.searchsorted(last, side="right") - dates.searchsorted(first, side="left"))
+
+
+def request_list(
+    sources: pd.DataFrame, dates: pd.DatetimeIndex, window_end: str = PAPER_END
+) -> pd.DataFrame:
+    """One request per label, in the order to ask for them.
+
+    sources comes from price_sources, and dates are the membership table's trading days.
+    A label's days are the trading days on which the file Tiingo serves under it can
+    price one of its rows: days inside both the row's and the file's. Returns one row per
+    label that some row asks for:
+        vendor       the label, as Tiingo spells it
+        rows         how many master rows it serves
+        window_days  its days in the paper's window, STUDY_START to window_end
+        days         all its days
+        check        True if one of its rows needs its prices checked once saved
+    sorted by window_days and then days, largest first, then by label. The free plan's
+    500 tickers a month cannot take every label at once, so the labels that price the
+    paper's window come first.
+    """
+    dates = pd.DatetimeIndex(dates).sort_values()
+    w0, w1 = pd.Timestamp(STUDY_START), pd.Timestamp(window_end)
+    asked = sources[sources["vendor"] != ""]
+    first = asked[["first_day", "start"]].max(axis=1)
+    last = asked[["last_day", "end"]].min(axis=1)
+    per_row = pd.DataFrame(
+        {
+            "vendor": asked["vendor"].to_numpy(),
+            "days": [_trading_days(dates, a, b) for a, b in zip(first, last)],
+            "window_days": [
+                _trading_days(dates, max(a, w0), min(b, w1)) for a, b in zip(first, last)
+            ],
+            "check": (asked["kind"] == "check").to_numpy(),
+        }
+    )
+    per_label = per_row.groupby("vendor", as_index=False).agg(
+        rows=("days", "size"),
+        window_days=("window_days", "sum"),
+        days=("days", "sum"),
+        check=("check", "any"),
+    )
+    order = per_label.sort_values(
+        ["window_days", "days", "vendor"], ascending=[False, False, True], ignore_index=True
+    )
+    return order[REQUEST_COLUMNS]

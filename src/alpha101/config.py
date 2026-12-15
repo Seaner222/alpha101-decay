@@ -23,6 +23,8 @@ REFERENCE_DIR = PROJECT_ROOT / "reference"  # hand-checked tables, kept in git
 # last change row is Tuesday 18 Aug 2026, so the study ends that day.
 STUDY_START = "2010-01-04"
 STUDY_END = "2026-08-18"
+# The first test window, the paper's own sample, runs from STUDY_START to the end of 2013.
+PAPER_END = "2013-12-31"
 
 TOKEN_PAGE = "https://api.tiingo.com/account/api/token"
 _PLACEHOLDER = "your-key-here"
