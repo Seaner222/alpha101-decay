@@ -338,6 +338,22 @@ def test_a_reply_that_is_not_prices_stops_the_run(folders):
     assert len(fake.calls) == 1
     assert ledger["note"].item().startswith("not prices: {")
     assert not (folders / "prices" / "AAA.csv").exists()
+    assert download.to_ask(["AAA", "BBB"], ledger) == ["AAA", "BBB"]  # both asked again
+
+
+def test_an_empty_reply_is_logged_as_no_prices_and_the_run_goes_on(folders):
+    # Tiingo answered [] for NYX, which its list says it has prices for (December 2026).
+    replies = {"AAA": (200, "[]"), "BBB": (200, PRICES_CSV)}
+    result, fake, time, ledger = run(folders, ["AAA", "BBB"], replies)
+    assert result["empty"] == 1 and result["saved"] == 1 and result["stopped"] == ""
+    assert len(fake.calls) == 2
+    assert ledger["rows"].tolist() == ["0", "2"]
+    assert ledger["note"].tolist()[0] == download.EMPTY_NOTE
+    assert not (folders / "prices" / "AAA.csv").exists()
+
+    # A rerun asks for neither: one is saved, and Tiingo has no prices for the other.
+    again, fake, _, _ = run(folders, ["AAA", "BBB"], replies, start=time.now)
+    assert again["sent"] == 0 and fake.calls == []
 
 
 def test_three_failures_in_a_row_stop_the_run(folders):

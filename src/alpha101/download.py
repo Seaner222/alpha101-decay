@@ -3,8 +3,8 @@
 The free plan allows 50 requests an hour, 1,000 a day and, reportedly, 500 different
 tickers a month. Every request goes in a ledger, data/raw/tiingo/requests.csv, which is
 read again before each request, so neither a long run nor a rerun can overspend. Each
-label's prices are saved once, to data/raw/tiingo/prices/; a rerun skips saved labels and
-labels Tiingo did not know (HTTP 404).
+label's prices are saved once, to data/raw/tiingo/prices/; a rerun skips saved labels,
+labels Tiingo did not know (HTTP 404) and labels it had no prices for.
 
 The hour and the day are counted back from each request. The month is the calendar month
 in UTC. Tiingo does not say which clock its month follows, so a run on the first of a
@@ -31,7 +31,11 @@ LEDGER_COLUMNS = ["time", "label", "request", "status", "rows", "bytes", "note"]
 _TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 PAUSE = 75.0  # seconds between requests: 48 an hour, under the limit of 50
 ERRORS_IN_A_ROW = 3  # stop after this many failed requests in a row
-OUTCOMES = ("sent", "saved", "not found", "error", "no reply", "refused", "not prices", "held")
+OUTCOMES = (
+    "sent", "saved", "empty", "not found", "error", "no reply", "refused", "not prices", "held"
+)
+# Tiingo answers [] for some labels in its list that it holds no prices for.
+EMPTY_NOTE = "no prices: Tiingo answered []"
 
 
 @dataclass(frozen=True)
@@ -100,8 +104,11 @@ def room(ledger: pd.DataFrame, now: pd.Timestamp, limits: Limits = Limits()) -> 
 
 def to_ask(labels: Iterable[str], ledger: pd.DataFrame) -> list[str]:
     """The labels still to ask for, in order and without repeats: those whose prices are
-    not saved, and that Tiingo has not answered with HTTP 404 (it does not know them)."""
-    unknown = set(ledger.loc[(ledger["request"] == "prices") & (ledger["status"] == 404), "label"])
+    not saved, that Tiingo has not answered with HTTP 404 (it does not know them), and that
+    it has not answered with no prices at all."""
+    prices = ledger[ledger["request"] == "prices"]
+    unknown = set(prices.loc[prices["status"] == 404, "label"])
+    unknown |= set(prices.loc[(prices["status"] == 200) & (prices["rows"] == "0"), "label"])
     return [
         label
         for label in dict.fromkeys(labels)
@@ -134,7 +141,8 @@ def download_prices(
     seconds between requests, counting from the ledger's last one, and sends at most
     `most`. It stops at the first refusal (a bad key or a limit, logged with its status),
     at a reply that is not prices (which may be a message about a limit), and after
-    ERRORS_IN_A_ROW failed requests in a row. Each request is logged before its prices
+    ERRORS_IN_A_ROW failed requests in a row. A reply of [] is logged as no prices, and the
+    run goes on. Each request is logged before its prices
     are saved. Returns a count for each of OUTCOMES, and "stopped": why the run ended
     early, or "" if it did not.
     """
@@ -205,6 +213,11 @@ def download_prices(
                 outcome["error"] += 1
                 errors += 1
                 say(f"{heading} HTTP {status}")
+            elif response.text.strip() == "[]":
+                ledger = log(now, label, status, 0, len(response.content), EMPTY_NOTE)
+                outcome["empty"] += 1
+                errors = 0
+                say(f"{heading} no prices (Tiingo answered [])")
             elif not response.text.startswith("date,"):
                 ledger = log(now, label, status, note=f"not prices: {response.text[:80]}")
                 outcome["not prices"] += 1
