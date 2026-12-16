@@ -911,13 +911,15 @@ def frozen_days(prices: pd.DataFrame) -> pd.Series:
 # that file overlaps its days. The other rows are decided by hand in
 # reference/vendor_labels.csv: a company that Tiingo files under another label, a label
 # that passed to a later company, a file that overlaps the row but is another company's,
-# a company Tiingo lacks, and a file that may hold two companies' prices, which needs
-# checking once it is saved.
+# a company Tiingo lacks, a file that may hold two companies' prices, which needs
+# checking once it is saved, and a file whose prices were checked and are the company's
+# (reports/check_labels.md).
 VENDOR_LABELS_CSV = REFERENCE_DIR / "vendor_labels.csv"
 VENDOR_LABEL_COLUMNS = ["ticker", "first_day", "kind", "vendor", "note"]
 VENDOR_LABEL_KINDS = {
     "relabel": "Tiingo files the company under another label: ask for that one",
     "check": "ask for the label, then check whose prices came back before using them",
+    "checked": "ask for the label: its prices on the row's days were checked and are the company's",
     "reused": "the label passed to a later company, and Tiingo serves only the last holder",
     "another": "the file Tiingo serves overlaps the row's days but is another company's",
     "missing": "no file in Tiingo's list holds the company's prices on the row's days",
@@ -931,8 +933,9 @@ def read_vendor_labels(path: Path | None = None) -> pd.DataFrame:
     One row per master row that cannot simply be asked for under its own label, named by
     the master row's ticker and first day:
         kind     one of VENDOR_LABEL_KINDS
-        vendor   the label to ask Tiingo for, as Tiingo spells it: required for relabel and
-                 check, and empty for the other kinds, which have nothing to ask for
+        vendor   the label to ask Tiingo for, as Tiingo spells it: required for relabel,
+                 check and checked, and empty for the other kinds, which have nothing to
+                 ask for
         note     the evidence, in a sentence
     Raises ValueError, naming every bad row, if a row breaks these rules or comes twice.
     """
@@ -950,8 +953,10 @@ def read_vendor_labels(path: Path | None = None) -> pd.DataFrame:
             problems.append(f"{where}: {row.ticker!r} is not a ticker")
         if row.kind not in VENDOR_LABEL_KINDS:
             problems.append(f"{where}: unknown kind {row.kind!r}")
-        elif (row.kind in ("relabel", "check")) != (row.vendor != ""):
-            problems.append(f"{where}: relabel and check rows, and only those, name a label")
+        elif (row.kind in ("relabel", "check", "checked")) != (row.vendor != ""):
+            problems.append(
+                f"{where}: relabel, check and checked rows, and only those, name a label"
+            )
         if row.vendor and not re.fullmatch(_VENDOR_LABEL, row.vendor):
             problems.append(f"{where}: {row.vendor!r} is not a label as Tiingo spells it")
         if not row.note.strip():

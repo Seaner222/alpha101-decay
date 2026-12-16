@@ -80,16 +80,20 @@ def test_vendor_labels_name_every_broken_rule(tmp_path):
             "EEE,2010-01-04,another,,",
             "FFF,2010-01-04,missing,,once",
             "FFF,2010-01-04,missing,,twice",
+            "GGG,2010-01-04,checked,,a checked row with no label",
+            "HHH,2010-01-04,checked,HHH,a checked row with its label",
         ],
     )
     with pytest.raises(ValueError) as err:
         data.read_vendor_labels(path)
     message = str(err.value)
-    assert "6 problems" in message
-    for part in ("unknown kind 'renamed'", "BBB from 2010-01-04: relabel and check",
-                 "CCC from 2010-01-04: relabel and check", "'ddd q' is not a label",
-                 "EEE from 2010-01-04: the note", "FFF from 2010-01-04: comes more than once"):
+    assert "7 problems" in message
+    for part in ("unknown kind 'renamed'", "BBB from 2010-01-04: relabel, check and checked",
+                 "CCC from 2010-01-04: relabel, check and checked", "'ddd q' is not a label",
+                 "EEE from 2010-01-04: the note", "FFF from 2010-01-04: comes more than once",
+                 "GGG from 2010-01-04: relabel, check and checked"):
         assert part in message
+    assert "HHH" not in message
 
 
 def test_the_vendor_label_table_in_reference_keeps_its_rules():
@@ -185,7 +189,8 @@ def test_the_request_list_asks_for_the_papers_window_first():
             ("FULL", "2010-01-04", "2015-12-31", "label", "FULL", "2000-01-03", "2026-12-11"),
             ("TWO1", "2010-01-04", "2010-12-31", "label", "TWO", "2000-01-03", "2026-12-11"),
             ("TWO2", "2011-01-03", "2011-12-30", "check", "TWO", "2000-01-03", "2026-12-11"),
-            ("PART", "2012-01-02", "2013-12-31", "label", "PART", "2013-01-02", "2026-12-11"),
+            # PART's prices were checked: it is asked for, and needs no check
+            ("PART", "2012-01-02", "2013-12-31", "checked", "PART", "2013-01-02", "2026-12-11"),
             ("NONE", "2010-01-04", "2013-12-31", "missing", "", None, None),
         ],
         columns=["ticker", "first_day", "last_day", "kind", "vendor", "start", "end"],
