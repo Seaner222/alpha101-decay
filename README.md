@@ -44,7 +44,7 @@ src/alpha101/
     clean.py       Phase 1: the price files' events, fixes and tables
     universe.py    Phase 1: coverage by year and the constant universe
     operators.py   Phase 2: the paper's operators
-    alphas.py      Phase 2: the 101 formulas
+    alphas.py      Phase 2: the 101 formulas and their tags
     evaluate.py    Phase 3: the three-window test
 tests/             pytest suite
 scripts/           one-off checks
@@ -65,3 +65,7 @@ Daily prices come from Tiingo's end-of-day API, with yfinance filling gaps. Inde
 `scripts/build_prices.py` cleans the saved price files and stores them as nine tables in `data/processed/`, with the trading days as rows and the price files as columns: the adjusted open, high, low and close; the volume, adjusted for splits only; the dollar volume, the day's close times its shares traded, both as they were; the two adjustment factors; and the days each file's company was in the index. It rebuilds the adjustment from each file's dividends and splits, after the fixes in the hand-checked table `reference/price_fixes.csv`, and it stops if a screen of the events flags a day that the table does not decide. A file's open, high, low and close that only repeat the day before's close are left empty. It sends no requests. What the build of 17 December 2026 found is in `reports/clean_prices.md`.
 
 `scripts/build_universe.py` counts how many of each year's member-days, one company on one trading day in the index, have prices in the tables, and saves the chart `reports/coverage.png` and the list of members without prices, `reports/missing_names.csv`. It also saves the constant universe to `data/processed/constant_universe.csv`: the price files whose company was in the index on every trading day of the study, which Phase 3 uses to check for survivorship. It sends no requests. What the build of 17 December 2026 found is in `reports/coverage.md`.
+
+## Formulas
+
+`reference/alpha_tags.csv` tags each of the 101 formulas in Appendix A of the paper ([arXiv 1601.00991](https://arxiv.org/abs/1601.00991)) with the inputs it uses that free data lacks (vwap, the market cap and IndClass, an industry classification), its delay, and the windows of the average dollar volume it uses. Its status says how the alpha is computed: exactly as the paper gives it (52 alphas), with stand-ins (48: the typical price, (high + low + close) / 3, for vwap, and SIC codes from SEC EDGAR for IndClass), or not at all (Alpha 56, the only one that uses the market cap: average dollar volume, the obvious stand-in, measures trading rather than size). The paper's four delay-0 alphas, 42, 48, 53 and 54, trade at the next open like the rest. `alphas.read_alpha_tags` reads the table and checks it.
