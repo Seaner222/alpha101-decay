@@ -25,6 +25,13 @@ STUDY_START = "2010-01-04"
 STUDY_END = "2026-08-18"
 # The first test window, the paper's own sample, runs from STUDY_START to the end of 2013.
 PAPER_END = "2013-12-31"
+# The three test windows: the paper's own sample, the two years before the paper was
+# public, and everything since.
+WINDOWS = {
+    "2010-13": (STUDY_START, PAPER_END),
+    "2014-15": ("2014-01-01", "2015-12-31"),
+    "2016-26": ("2016-01-01", STUDY_END),
+}
 
 TOKEN_PAGE = "https://api.tiingo.com/account/api/token"
 _PLACEHOLDER = "your-key-here"

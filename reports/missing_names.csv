@@ -1,0 +1,347 @@
+ticker,first_day,last_day,company,kind,vendor,status,reason,days_2010-13,days_2014-15,days_2016-26,note
+STI,2010-01-04,2019-12-06,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,990,"SunTrust, merged into Truist in 2019; the label passed to a company listed in 2024"
+CBS,2010-01-04,2019-12-04,"Paramount Global (CBS until 2019, ViacomCBS until 2022)",reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,988,CBS: the PARA file Tiingo serves starts in 2021; the CBS-to-Paramount file of 2006 to 2025 cannot be asked for by label
+APC,2010-01-04,2019-08-08,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,906,"Anadarko, bought by Occidental in 2019; the label passed to a company listed in 2026"
+CA,2010-01-04,2018-11-05,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,717,"CA Technologies, bought by Broadcom in 2018; Tiingo now serves a later CA file, listed as an ETF"
+MON,2010-01-04,2018-06-06,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,611,"Monsanto, bought by Bayer in 2018; the label passed to a company listed in 2021"
+NFX,2010-12-20,2019-02-14,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",763,504,785,"Newfield Exploration, bought by Encana in 2019; Tiingo now serves a later NFX file, listed as an ETF"
+ANSS,2017-06-19,2025-07-17,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",0,0,2031,"ANSYS, bought by Synopsys in 2025; Tiingo now serves a later ANSS file, listed as an ETF"
+SPLS,2010-01-04,2017-09-12,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,427,"Staples, taken private in 2017; Tiingo now serves a later SPLS file, listed as an ETF"
+DOW,2010-01-04,2017-08-31,"DuPont de Nemours (Dow Chemical until 2017, DowDuPont until 2019)",reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,420,"Dow Chemical: the DD file holds the old DuPont's prices before 2017, and Tiingo's DOW file of 1972 to 2017 cannot be asked for by label, since DOW now brings Dow Inc. (reports/check_labels.md)"
+DNB,2010-01-04,2017-04-04,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,316,"Dun & Bradstreet, taken private in 2019; the label passed to its relisting in 2020"
+FTR,2010-01-04,2017-03-17,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,304,"Frontier Communications: the FTR file Tiingo serves starts in April 2020, during its bankruptcy"
+SE,2010-01-04,2017-02-24,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,289,"Spectra Energy, merged into Enbridge in 2017; the label passed to Sea Limited"
+DO,2010-01-04,2016-09-30,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,189,"Diamond Offshore's old shares, cancelled when it left bankruptcy in 2021; the label passed to the new shares"
+EMC,2010-01-04,2016-09-06,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,171,"EMC, bought by Dell in 2016; Tiingo now serves a later EMC file, listed as an ETF"
+JCI,2010-01-04,2016-09-05,"Johnson Controls Inc. (the old Johnson Controls, bought by Tyco in 2016)",another,,none,the file Tiingo serves overlaps the row's days but is another company's,1006,504,170,"the old Johnson Controls, bought by Tyco in 2016: the JCI file holds Tyco's prices before then, halving when Tyco spun off ADT in 2012 (reports/check_labels.md)"
+TE,2010-01-04,2016-06-30,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,1006,504,125,"TECO Energy, bought by Emera in 2016; the label passed to a company listed in 2021"
+SNDK,2010-01-04,2016-05-11,SanDisk (bought by Western Digital in 2016),reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,90,"SanDisk, bought by Western Digital in 2016; the label passed to the SanDisk spun off in 2025"
+POM,2010-01-04,2016-03-23,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,504,56,"Pepco Holdings, bought by Exelon in 2016; the label passed to a company listed in 2025"
+CB,2010-01-04,2016-01-14,"Chubb Corporation (the old Chubb, bought by ACE in 2016)",another,,none,the file Tiingo serves overlaps the row's days but is another company's,1006,504,9,"the old Chubb Corporation, bought by ACE in 2016: the CB file holds ACE's prices before then, and Tiingo's list has no other CB file (reports/check_labels.md)"
+ALTR,2010-01-04,2015-12-25,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,500,0,"Altera, bought by Intel in 2015; the label passed to Altair Engineering"
+PLL,2010-01-04,2015-08-28,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,418,0,"Pall, bought by Danaher in 2015; the label passed to Piedmont Lithium"
+DTV,2010-01-04,2015-07-24,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,1006,393,0,"DirecTV, bought by AT&T in 2015; Tiingo's DTV file (2016 to 2019) is another company's"
+LO,2010-01-04,2015-06-11,,label,LO,none,Tiingo has no prices under its label,1006,363,0,
+AGN,2010-01-04,2015-03-16,"Allergan Inc. (the old Allergan, bought by Actavis in 2015)",another,,none,the file Tiingo serves overlaps the row's days but is another company's,1006,302,0,the old Allergan: Tiingo's AGN file holds Watson's and Actavis's prices on these days (task 1.3)
+INFO,2017-06-02,2022-03-01,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",0,0,1195,"IHS Markit, merged into S&P Global in 2022; Tiingo now serves a later INFO file"
+BTUUQ,2010-01-04,2014-09-19,"Peabody Energy (the old shares, cancelled in 2017)",reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,181,0,Peabody's old shares traded as BTU; the label passed to the new shares when it left bankruptcy in 2017
+LSI,2010-01-04,2014-05-06,,another,,none,the file Tiingo serves overlaps the row's days but is another company's,1006,86,0,"Tiingo's LSI file holds Life Storage's prices (Sovran Self Storage until 2016; NYSE, 1995 to 2023), near $48, not LSI Corporation's, which traded between about $4 and $11 until Avago bought it in 2014 (reports/clean_prices.md)"
+BEAM,2010-01-04,2014-04-30,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",1006,82,0,"Beam Inc., bought by Suntory in 2014; the label passed to Beam Therapeutics"
+LIFE,2010-01-04,2014-01-23,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,1006,15,0,"Life Technologies, bought by Thermo Fisher in 2014; the label passed to a company listed in 2026"
+MOLX,2010-01-04,2013-12-06,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,990,0,0,"Molex, bought by Koch Industries in 2013"
+NYX,2010-01-04,2013-11-12,,label,NYX,none,Tiingo has no prices under its label,973,0,0,
+DELL,2010-01-04,2013-10-28,Dell Inc. (taken private in 2013),reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",962,0,0,"Dell Inc., taken private in 2013; the label passed to Dell Technologies, listed in 2018"
+BMC,2010-01-04,2013-09-10,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,928,0,0,"BMC Software, taken private in 2013"
+ADT,2012-10-02,2016-04-29,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",313,504,82,"the old ADT Corporation, taken private in 2016; the label passed to ADT Inc., listed in 2018"
+S,2010-01-04,2013-07-08,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",883,0,0,"Sprint, merged into T-Mobile in 2020; the label passed to SentinelOne"
+APOL,2010-01-04,2013-06-28,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,878,0,0,"Apollo Education: Tiingo's APOL file covers 2016 to 2017 only, after it left the index"
+SUN,2010-01-04,2012-10-04,,another,,none,the file Tiingo serves overlaps the row's days but is another company's,696,0,0,"Tiingo's SUN file starts in Sept 2012 and runs to today, so it is probably Sunoco LP, not Sunoco Inc., which Energy Transfer bought in 2012"
+ATGE,2010-01-04,2012-09-28,Adtalem Global Education (DeVry until 2017),missing,,none,no file in Tiingo's list holds the company's prices on the row's days,692,0,0,"DeVry (DV, Adtalem from 2017): neither ATGE nor DeVry is in Tiingo's list, and its DV is DoubleVerify"
+LXK,2010-01-04,2012-09-28,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,692,0,0,"Lexmark: Tiingo's LXK file covers 2016 only, after it left the index"
+GR,2010-01-04,2012-07-26,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,647,0,0,"Goodrich, bought by United Technologies in 2012"
+PGN,2010-01-04,2012-06-29,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,629,0,0,"Progress Energy, merged with Duke Energy in 2012; Tiingo's PGN file (2014 to 2015) is another company's"
+EP,2010-01-04,2012-05-24,El Paso Corporation (bought by Kinder Morgan in 2012),another,,none,the file Tiingo serves overlaps the row's days but is another company's,604,0,0,"Tiingo's EP file starts in 2011 and runs to today, so it is not El Paso, which Kinder Morgan bought in 2012"
+CSRA,2015-11-30,2018-04-03,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",0,23,566,"CSRA, bought by General Dynamics in 2018; Tiingo now serves a later CSRA file, listed as an ETF"
+CEG,2010-01-04,2012-03-12,Constellation Energy Group (bought by Exelon in 2012),reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",552,0,0,"Constellation Energy Group, bought by Exelon in 2012; the label passed to the Constellation spun off in 2022"
+TLAB,2010-01-04,2011-12-20,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,497,0,0,"Tellabs, bought by Marlin Equity in 2013"
+SUNEQ,2010-01-04,2011-12-16,SunEdison (MEMC Electronic Materials until 2013; bankrupt in 2016),reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",495,0,0,"SunEdison traded as WFR and then SUNE; its file is under SUNE, but Tiingo serves another company's SUNE file"
+GAS,2010-01-04,2011-12-09,Nicor (bought by AGL Resources in 2011),another,,none,the file Tiingo serves overlaps the row's days but is another company's,490,0,0,"Nicor, bought by AGL Resources in 2011, which then took the label GAS: the GAS file holds AGL's prices before then, falling when AGL's bid for Nicor came out (reports/check_labels.md)"
+CEPH,2010-01-04,2011-10-13,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,450,0,0,"Cephalon, bought by Teva in 2011"
+NSM,2010-01-04,2011-09-23,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,436,0,0,"National Semiconductor, bought by Texas Instruments in 2011; Tiingo's NSM file (2012 to 2018) is another company's"
+MI,2010-01-04,2011-07-05,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,379,0,0,"Marshall & Ilsley, bought by BMO in 2011; the label passed to a company listed in 2023"
+MEE,2010-01-04,2011-06-01,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,356,0,0,"Massey Energy, bought by Alpha Natural Resources in 2011"
+MMI,2011-01-04,2012-05-21,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,348,0,0,"Motorola Mobility, bought by Google in 2012; the label passed to Marcus & Millichap"
+NOVL,2010-01-04,2011-04-27,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,332,0,0,"Novell, bought by Attachmate in 2011"
+GENZ,2010-01-04,2011-04-01,,another,,none,the file Tiingo serves overlaps the row's days but is another company's,315,0,0,"Tiingo's list files GENZ as an ETF on NASDAQ from 2008; its prices, near $27 and trading about $0.4 million a day, are not Genzyme's, which traded near $50 to $70 until Sanofi bought it in 2011 (reports/clean_prices.md)"
+Q,2010-01-04,2011-03-31,Qwest Communications (bought by CenturyLink in 2011),missing,,none,no file in Tiingo's list holds the company's prices on the row's days,314,0,0,"Qwest Communications, bought by CenturyLink in 2011; Tiingo's Q files are Quintiles' and Qnity's"
+QLGC,2010-01-04,2011-01-17,QLogic,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,262,0,0,"QLogic: Tiingo's QLGC file covers 2016 only, after it left the index"
+CBE,2011-11-23,2012-11-30,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,256,0,0,"Cooper Industries, bought by Eaton in 2012"
+MDP,2010-01-04,2011-01-03,,label,MDP,none,Tiingo has no prices under its label,253,0,0,
+EKDKQ,2010-01-04,2010-12-17,"Eastman Kodak (the old shares, cancelled in 2013)",missing,,none,no file in Tiingo's list holds the company's prices on the row's days,243,0,0,Eastman Kodak's old shares (EK): Tiingo knows EKDKQ but lists no prices for it (task 1.3)
+KG,2010-01-04,2010-12-17,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,243,0,0,"King Pharmaceuticals, bought by Pfizer in 2011; Tiingo's older KG file holds a week of 2011 only"
+PTV,2010-01-04,2010-11-16,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,221,0,0,"Pactiv, bought by Reynolds Group in 2010"
+SII,2010-01-04,2010-08-26,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",164,0,0,"Smith International, bought by Schlumberger in 2010; the label passed to Sprott, and the older file, from 2009 on PINK, may not be Smith's either"
+MIL,2010-01-04,2010-07-14,,another,,none,the file Tiingo serves overlaps the row's days but is another company's,133,0,0,"Tiingo's MIL file (NYSE, 1996 to 2016) holds a stock trading between $2 and $32, about $3 million a day, not Millipore, which traded near $100 until Merck KGaA bought it in July 2010; one stray bar of $105.80 on 6 May 2010 is the only price near Millipore's (reports/clean_prices.md)"
+STR,2010-01-04,2010-06-30,,reused,,none,"the label passed to a later company, and Tiingo serves only the last holder",124,0,0,"Questar, bought by Dominion in 2016; the label passed to a company listed in 2017"
+BDK,2010-01-04,2010-03-12,Black & Decker (merged with Stanley Works in 2010),missing,,none,no file in Tiingo's list holds the company's prices on the row's days,48,0,0,"Black & Decker, merged with Stanley Works in 2010"
+RX,2010-01-04,2010-02-25,,missing,,none,no file in Tiingo's list holds the company's prices on the row's days,37,0,0,"IMS Health, taken private in 2010; Tiingo's IMS file is its 2014 relisting"
+BNI,2010-01-04,2010-02-15,Burlington Northern Santa Fe (bought by Berkshire Hathaway in 2010),missing,,none,no file in Tiingo's list holds the company's prices on the row's days,29,0,0,"Burlington Northern Santa Fe, bought by Berkshire Hathaway in 2010"
+ACS,2010-01-04,2010-02-05,Affiliated Computer Services (bought by Xerox in 2010),another,,none,the file Tiingo serves overlaps the row's days but is another company's,24,0,0,"Tiingo's ACS file starts the day Xerox bought Affiliated Computer Services, so it is another company's"
+JAVA,2010-01-04,2010-01-26,Sun Microsystems (bought by Oracle in 2010),missing,,none,no file in Tiingo's list holds the company's prices on the row's days,16,0,0,"Sun Microsystems, bought by Oracle in 2010; JAVA is now an ETF, and SUNW is not in Tiingo's list"
+DAL,2013-09-11,2026-08-18,,label,DAL,waiting,still to download,78,504,2671,
+AME,2013-09-23,2026-08-18,,label,AME,waiting,still to download,70,504,2671,
+VRTX,2013-09-23,2026-08-18,,label,VRTX,waiting,still to download,70,504,2671,
+ALLE,2013-12-02,2026-08-18,,label,ALLE,waiting,still to download,21,504,2671,
+TSCO,2014-01-24,2026-08-18,,label,TSCO,waiting,still to download,0,489,2671,
+ESS,2014-04-02,2026-08-18,,label,ESS,waiting,still to download,0,442,2671,
+GOOG,2014-04-03,2026-08-18,Alphabet class C,label,GOOG,waiting,still to download,0,441,2671,
+AVGO,2014-05-08,2026-08-18,,label,AVGO,waiting,still to download,0,417,2671,
+MLM,2014-07-02,2026-08-18,,label,MLM,waiting,still to download,0,379,2671,
+MHK,2013-12-23,2025-12-19,,label,MHK,waiting,still to download,6,504,2507,
+UHS,2014-09-22,2026-08-18,,label,UHS,waiting,still to download,0,323,2671,
+URI,2014-09-22,2026-08-18,,label,URI,waiting,still to download,0,323,2671,
+RCL,2014-12-05,2026-08-18,,label,RCL,waiting,still to download,0,270,2671,
+HCA,2015-01-27,2026-08-18,,label,HCA,waiting,still to download,0,236,2671,
+SWKS,2015-03-12,2026-08-18,,label,SWKS,waiting,still to download,0,205,2671,
+HSIC,2015-03-18,2026-08-18,,label,HSIC,waiting,still to download,0,201,2671,
+EQIX,2015-03-23,2026-08-18,,label,EQIX,waiting,still to download,0,198,2671,
+O,2015-04-07,2026-08-18,,label,O,waiting,still to download,0,188,2671,
+JBHT,2015-07-01,2026-08-18,,label,JBHT,waiting,still to download,0,128,2671,
+KHC,2015-07-06,2026-08-18,,label,KHC,waiting,still to download,0,126,2671,
+PYPL,2015-07-20,2026-08-18,,label,PYPL,waiting,still to download,0,116,2671,
+UAL,2015-09-03,2026-08-18,,label,UAL,waiting,still to download,0,83,2671,
+NWS,2015-09-21,2026-08-18,,label,NWS,waiting,still to download,0,72,2671,
+VRSK,2015-10-08,2026-08-18,,label,VRSK,waiting,still to download,0,59,2671,
+HPE,2015-11-02,2026-08-18,,label,HPE,waiting,still to download,0,42,2671,
+SYF,2015-11-18,2026-08-18,,label,SYF,waiting,still to download,0,30,2671,
+CHD,2015-12-29,2026-08-18,,label,CHD,waiting,still to download,0,3,2671,
+EXR,2016-01-19,2026-08-18,,label,EXR,waiting,still to download,0,0,2661,
+CFG,2016-02-01,2026-08-18,,label,CFG,waiting,still to download,0,0,2652,
+FRT,2016-02-01,2026-08-18,,label,FRT,waiting,still to download,0,0,2652,
+AWK,2016-03-04,2026-08-18,,label,AWK,waiting,still to download,0,0,2629,
+UDR,2016-03-07,2026-08-18,,label,UDR,waiting,still to download,0,0,2628,
+CNC,2016-03-30,2026-08-18,,label,CNC,waiting,still to download,0,0,2612,
+ULTA,2016-04-18,2026-08-18,,label,ULTA,waiting,still to download,0,0,2599,
+GPN,2016-04-25,2026-08-18,,label,GPN,waiting,still to download,0,0,2594,
+DLR,2016-05-18,2026-08-18,,label,DLR,waiting,still to download,0,0,2577,
+AJG,2016-05-31,2026-08-18,,label,AJG,waiting,still to download,0,0,2569,
+TDG,2016-06-03,2026-08-18,,label,TDG,waiting,still to download,0,0,2566,
+ALB,2016-07-01,2026-08-18,,label,ALB,waiting,still to download,0,0,2546,
+LNT,2016-07-01,2026-08-18,,label,LNT,waiting,still to download,0,0,2546,
+FTV,2016-07-05,2026-08-18,,label,FTV,waiting,still to download,0,0,2545,
+HOLX,2016-03-30,2026-04-08,,label,HOLX,waiting,still to download,0,0,2521,
+MTD,2016-09-06,2026-08-18,,label,MTD,waiting,still to download,0,0,2501,
+CHTR,2016-09-08,2026-08-18,,label,CHTR,waiting,still to download,0,0,2499,
+COO,2016-09-23,2026-08-18,,label,COO,waiting,still to download,0,0,2488,
+MAA,2016-12-02,2026-08-18,,label,MAA,waiting,still to download,0,0,2439,
+IDXX,2017-01-05,2026-08-18,,label,IDXX,waiting,still to download,0,0,2417,
+LKQ,2016-05-23,2025-12-19,,label,LKQ,waiting,still to download,0,0,2410,
+QRVO,2015-06-12,2024-12-20,,label,QRVO,waiting,still to download,0,141,2258,
+AAL,2015-03-23,2024-09-20,,label,AAL,waiting,still to download,0,198,2194,
+INCY,2017-02-28,2026-08-18,,label,INCY,waiting,still to download,0,0,2381,
+CBOE,2017-03-01,2026-08-18,,label,CBOE,waiting,still to download,0,0,2380,
+REG,2017-03-02,2026-08-18,,label,REG,waiting,still to download,0,0,2379,
+SNPS,2017-03-16,2026-08-18,,label,SNPS,waiting,still to download,0,0,2369,
+ARE,2017-03-20,2026-08-18,,label,ARE,waiting,still to download,0,0,2367,
+RJF,2017-03-20,2026-08-18,,label,RJF,waiting,still to download,0,0,2367,
+IT,2017-04-05,2026-08-18,,label,IT,waiting,still to download,0,0,2355,
+ALGN,2017-06-19,2026-08-18,,label,ALGN,waiting,still to download,0,0,2304,
+HLT,2017-06-19,2026-08-18,,label,HLT,waiting,still to download,0,0,2304,
+AOS,2017-07-26,2026-08-18,,label,AOS,waiting,still to download,0,0,2278,
+MGM,2017-07-26,2026-08-18,,label,MGM,waiting,still to download,0,0,2278,
+PKG,2017-07-26,2026-08-18,,label,PKG,waiting,still to download,0,0,2278,
+RMD,2017-07-26,2026-08-18,,label,RMD,waiting,still to download,0,0,2278,
+WRK,2015-07-02,2024-07-05,WestRock,label,WRK,waiting,still to download,0,127,2140,
+IQV,2017-08-29,2026-08-18,IQVIA (QuintilesIMS until 2017),label,IQV,waiting,still to download,0,0,2254,
+SBAC,2017-09-01,2026-08-18,,label,SBAC,waiting,still to download,0,0,2251,
+CDNS,2017-09-18,2026-08-18,,label,CDNS,waiting,still to download,0,0,2241,
+NCLH,2017-10-13,2026-08-18,,label,NCLH,waiting,still to download,0,0,2222,
+HII,2018-01-03,2026-08-18,,label,HII,waiting,still to download,0,0,2167,
+ILMN,2015-11-19,2024-06-21,,label,ILMN,waiting,still to download,0,29,2131,
+FB,2013-12-23,2022-06-08,Meta Platforms (Facebook until 2021),label,META,waiting,still to download,6,504,1620,
+TTWO,2018-03-19,2026-08-18,,label,TTWO,waiting,still to download,0,0,2116,
+MSCI,2018-04-04,2026-08-18,,label,MSCI,waiting,still to download,0,0,2105,
+EVRG,2018-06-05,2026-08-18,,label,EVRG,waiting,still to download,0,0,2062,
+BR,2018-06-18,2026-08-18,,label,BR,waiting,still to download,0,0,2053,
+UAA,2014-05-01,2022-06-20,Under Armour class A,label,UAA,waiting,still to download,0,422,1627,
+AAP,2015-07-09,2023-08-24,,label,AAP,waiting,still to download,0,123,1924,
+ATVI,2015-08-31,2023-10-17,,label,ATVI,waiting,still to download,0,86,1961,
+CPRT,2018-07-02,2026-08-18,,label,CPRT,waiting,still to download,0,0,2043,
+ANET,2018-08-28,2026-08-18,,label,ANET,waiting,still to download,0,0,2003,
+ROL,2018-10-01,2026-08-18,,label,ROL,waiting,still to download,0,0,1980,
+FTNT,2018-10-11,2026-08-18,,label,FTNT,waiting,still to download,0,0,1972,
+KEYS,2018-11-06,2026-08-18,,label,KEYS,waiting,still to download,0,0,1954,
+LIN,2018-11-06,2026-08-18,Linde plc,label,LIN,waiting,still to download,0,0,1954,
+JKHY,2018-11-13,2026-08-18,,label,JKHY,waiting,still to download,0,0,1949,
+FANG,2018-12-03,2026-08-18,,label,FANG,waiting,still to download,0,0,1936,
+DISCK,2014-08-07,2022-04-08,,label,DISCK,waiting,still to download,0,354,1579,
+ALK,2016-05-13,2023-12-15,,label,ALK,waiting,still to download,0,0,1912,
+ATO,2019-02-15,2026-08-18,,label,ATO,waiting,still to download,0,0,1886,
+WAB,2019-02-27,2026-08-18,,label,WAB,waiting,still to download,0,0,1879,
+FOX,2019-03-19,2026-08-18,Fox Corporation class B,label,FOX,waiting,still to download,0,0,1865,
+FOXA,2019-03-19,2026-08-18,Fox Corporation class A,label,FOXA,waiting,still to download,0,0,1865,
+DOW,2019-04-02,2026-08-18,Dow Inc. (spun off from DowDuPont in 2019),label,DOW,waiting,still to download,0,0,1855,
+LW,2018-12-03,2026-03-20,,label,LW,waiting,still to download,0,0,1833,
+CTVA,2019-06-03,2026-08-18,,label,CTVA,waiting,still to download,0,0,1813,
+HAR,2010-01-04,2017-03-10,,label,HAR,waiting,still to download,1006,504,299,
+LLTC,2010-01-04,2017-03-10,,label,LLTC,waiting,still to download,1006,504,299,
+AMCR,2019-06-11,2026-08-18,Amcor,label,AMCR,waiting,still to download,0,0,1807,
+IEX,2019-08-09,2026-08-18,,label,IEX,waiting,still to download,0,0,1765,
+CDW,2019-09-23,2026-08-18,,label,CDW,waiting,still to download,0,0,1735,
+NVR,2019-09-26,2026-08-18,,label,NVR,waiting,still to download,0,0,1732,
+LVS,2019-10-03,2026-08-18,,label,LVS,waiting,still to download,0,0,1727,
+BKR,2019-10-18,2026-08-18,"Baker Hughes (Baker Hughes, a GE company until 2019)",label,BKR,waiting,still to download,0,0,1716,
+HBI,2015-03-23,2021-12-17,,label,HBI,waiting,still to download,0,198,1502,
+HOT,2010-01-04,2016-09-22,,check,HOT,waiting,"still to download, then to check",1006,504,183,"Starwood Hotels: the HOT file Tiingo serves starts on 4 Jan 2016 and its list files it as an ETF, so it may be another security; check its prices once saved"
+NOW,2019-11-21,2026-08-18,,label,NOW,waiting,still to download,0,0,1692,
+WRB,2019-12-05,2026-08-18,,label,WRB,waiting,still to download,0,0,1683,
+ODFL,2019-12-09,2026-08-18,,label,ODFL,waiting,still to download,0,0,1681,
+LYV,2019-12-23,2026-08-18,,label,LYV,waiting,still to download,0,0,1671,
+STE,2019-12-23,2026-08-18,,label,STE,waiting,still to download,0,0,1671,
+ZBRA,2019-12-23,2026-08-18,,label,ZBRA,waiting,still to download,0,0,1671,
+ADS,2013-12-23,2020-06-19,,relabel,BFH,waiting,still to download,6,504,1124,Alliance Data became Bread Financial (BFH) in 2022; Tiingo files its history under BFH
+DXC,2017-04-04,2023-09-29,DXC Technology,label,DXC,waiting,still to download,0,0,1634,
+FBHS,2016-06-24,2022-12-16,,relabel,FBIN,waiting,still to download,0,0,1633,Fortune Brands Home & Security became Fortune Brands Innovations (FBIN) in 2022
+IR,2020-03-03,2026-08-18,Ingersoll Rand Inc. (Gardner Denver until 2020),label,IR,waiting,still to download,0,0,1624,
+CARR,2020-04-03,2026-08-18,,label,CARR,waiting,still to download,0,0,1601,
+OTIS,2020-04-03,2026-08-18,,label,OTIS,waiting,still to download,0,0,1601,
+DISH,2017-03-13,2023-06-19,,label,DISH,waiting,still to download,0,0,1578,
+DPZ,2020-05-12,2026-08-18,,label,DPZ,waiting,still to download,0,0,1575,
+DXCM,2020-05-12,2026-08-18,,label,DXCM,waiting,still to download,0,0,1575,
+CE,2018-12-24,2025-03-21,,label,CE,waiting,still to download,0,0,1569,
+WST,2020-05-22,2026-08-18,,label,WST,waiting,still to download,0,0,1567,
+MKTX,2019-07-01,2025-09-19,,label,MKTX,waiting,still to download,0,0,1565,
+UA,2016-04-08,2022-06-20,Under Armour class C,label,UA,waiting,still to download,0,0,1561,
+TFX,2019-01-18,2025-03-21,,label,TFX,waiting,still to download,0,0,1552,
+TDY,2020-06-22,2026-08-18,,label,TDY,waiting,still to download,0,0,1547,
+TYL,2020-06-22,2026-08-18,,label,TYL,waiting,still to download,0,0,1547,
+PAYC,2020-01-28,2026-03-20,,label,PAYC,waiting,still to download,0,0,1545,
+BRCM,2010-01-04,2016-01-29,,label,BRCM,waiting,still to download,1006,504,19,
+PCP,2010-01-04,2016-01-29,,label,PCP,waiting,still to download,1006,504,19,
+RE,2017-06-19,2023-07-07,Everest Group (Everest Re until 2023),label,EG,waiting,still to download,0,0,1523,
+WLTW,2016-01-05,2022-01-07,Willis Towers Watson,label,WTW,waiting,still to download,0,0,1515,
+SLG,2015-03-23,2021-03-19,,label,SLG,waiting,still to download,0,198,1312,
+FLT,2018-06-20,2024-03-22,Corpay (FleetCor until 2024),label,CPAY,waiting,still to download,0,0,1449,
+VTRS,2020-11-17,2026-08-18,Viatris,label,VTRS,waiting,still to download,0,0,1443,
+XEC,2014-06-20,2020-03-02,,label,XEC,waiting,still to download,0,387,1047,
+POOL,2020-10-07,2026-06-19,,label,POOL,waiting,still to download,0,0,1431,
+TSLA,2020-12-21,2026-08-18,,label,TSLA,waiting,still to download,0,0,1420,
+TRMB,2021-01-21,2026-08-18,,label,TRMB,waiting,still to download,0,0,1400,
+CVC,2010-12-20,2016-06-20,,label,CVC,waiting,still to download,763,504,117,
+MPWR,2021-02-12,2026-08-18,,label,MPWR,waiting,still to download,0,0,1384,
+AMG,2014-07-01,2019-12-20,,label,AMG,waiting,still to download,0,380,1000,
+GNRC,2021-03-22,2026-08-18,,label,GNRC,waiting,still to download,0,0,1359,
+NXPI,2021-03-22,2026-08-18,,label,NXPI,waiting,still to download,0,0,1359,
+PTC,2021-04-20,2026-08-18,,label,PTC,waiting,still to download,0,0,1339,
+CRL,2021-05-14,2026-08-18,,label,CRL,waiting,still to download,0,0,1321,
+DRE,2017-07-26,2022-09-30,,label,DRE,waiting,still to download,0,0,1306,
+MRNA,2021-07-21,2026-08-18,,label,MRNA,waiting,still to download,0,0,1275,
+TECH,2021-08-30,2026-08-18,,label,TECH,waiting,still to download,0,0,1247,
+CXO,2016-02-22,2021-01-20,,label,CXO,waiting,still to download,0,0,1238,
+BRO,2021-09-20,2026-08-18,,label,BRO,waiting,still to download,0,0,1233,
+KORS,2013-11-13,2018-09-18,Capri Holdings (Michael Kors until 2018),label,CPRI,waiting,still to download,33,504,683,
+GGP,2013-12-10,2018-08-27,,label,GGP,waiting,still to download,15,504,668,
+ENPH,2021-01-07,2025-09-19,,label,ENPH,waiting,still to download,0,0,1181,
+FDS,2021-12-20,2026-08-18,,label,FDS,waiting,still to download,0,0,1169,
+WTW,2022-01-10,2026-08-18,Willis Towers Watson,label,WTW,waiting,still to download,0,0,1155,
+ABMD,2018-05-31,2022-12-21,,label,ABMD,waiting,still to download,0,0,1150,
+CZR,2021-03-22,2025-09-19,,label,CZR,waiting,still to download,0,0,1131,
+MTCH,2021-09-20,2026-03-20,,label,MTCH,waiting,still to download,0,0,1130,
+NDSN,2022-02-15,2026-08-18,,label,NDSN,waiting,still to download,0,0,1130,
+EPAM,2021-12-14,2026-06-01,,label,EPAM,waiting,still to download,0,0,1119,
+TWTR,2018-06-07,2022-10-31,,label,TWTR,waiting,still to download,0,0,1109,
+CPT,2022-04-04,2026-08-18,,label,CPT,waiting,still to download,0,0,1097,
+IPGP,2018-03-07,2022-06-20,,label,IPGP,waiting,still to download,0,0,1080,
+CTLT,2020-09-21,2024-12-20,,label,CTLT,waiting,still to download,0,0,1071,
+BIO,2020-06-22,2024-09-20,,label,BIO,waiting,still to download,0,0,1070,
+VICI,2022-06-08,2026-08-18,,label,VICI,waiting,still to download,0,0,1052,
+META,2022-06-09,2026-08-18,Meta Platforms (Facebook until 2021),label,META,waiting,still to download,0,0,1051,
+ON,2022-06-21,2026-08-18,,label,ON,waiting,still to download,0,0,1044,
+NAVI,2014-05-01,2018-06-04,,label,NAVI,waiting,still to download,0,422,609,
+MOH,2022-03-02,2026-03-20,,label,MOH,waiting,still to download,0,0,1017,
+ETSY,2020-09-21,2024-09-20,,label,ETSY,waiting,still to download,0,0,1007,
+COTY,2016-10-03,2020-09-18,,label,COTY,waiting,still to download,0,0,998,
+CSGP,2022-09-19,2026-08-18,,label,CSGP,waiting,still to download,0,0,982,
+INVH,2022-09-19,2026-08-18,,label,INVH,waiting,still to download,0,0,982,
+TRGP,2022-10-12,2026-08-18,,label,TRGP,waiting,still to download,0,0,965,
+ACGL,2022-11-01,2026-08-18,,label,ACGL,waiting,still to download,0,0,951,
+RIG,2013-10-29,2017-07-25,,label,RIG,waiting,still to download,44,504,393,
+STLD,2022-12-22,2026-08-18,,label,STLD,waiting,still to download,0,0,915,
+GEHC,2023-01-04,2026-08-18,,label,GEHC,waiting,still to download,0,0,908,
+FOX,2015-09-21,2019-03-18,Twenty-First Century Fox class B,label,TFCF,waiting,still to download,0,72,806,
+PARA,2022-02-17,2025-08-07,"Paramount Global (CBS until 2019, ViacomCBS until 2022)",check,PARA,waiting,"still to download, then to check",0,0,870,"Paramount Global: the PARA file Tiingo serves starts in 2021, not 2006, so may be another security; check its prices"
+BG,2023-03-15,2026-08-18,,label,BG,waiting,still to download,0,0,860,
+PODD,2023-03-15,2026-08-18,,label,PODD,waiting,still to download,0,0,860,
+FICO,2023-03-20,2026-08-18,,label,FICO,waiting,still to download,0,0,857,
+FL,2016-04-04,2019-08-08,,label,FL,waiting,still to download,0,0,844,
+AXON,2023-05-04,2026-08-18,,label,AXON,waiting,still to download,0,0,825,
+PANW,2023-06-20,2026-08-18,,label,PANW,waiting,still to download,0,0,794,
+EG,2023-07-10,2026-08-18,Everest Group (Everest Re until 2023),label,EG,waiting,still to download,0,0,781,
+KVUE,2023-08-25,2026-08-18,,label,KVUE,waiting,still to download,0,0,747,
+HFC,2018-06-18,2021-06-03,,relabel,DINO,waiting,still to download,0,0,746,HollyFrontier became HF Sinclair (DINO) in 2022
+LVLT,2014-11-05,2017-10-12,,label,LVLT,waiting,still to download,0,291,449,
+MNK,2014-08-19,2017-07-25,,relabel,MNKKQ,waiting,still to download,0,346,393,Mallinckrodt's label after its 2020 bankruptcy; the file starts in 2013
+ABNB,2023-09-18,2026-08-18,,label,ABNB,waiting,still to download,0,0,732,
+BX,2023-09-18,2026-08-18,,label,BX,waiting,still to download,0,0,732,
+VLTO,2023-10-02,2026-08-18,,label,VLTO,waiting,still to download,0,0,722,
+HUBB,2023-10-18,2026-08-18,,label,HUBB,waiting,still to download,0,0,710,
+LULU,2023-10-18,2026-08-18,,label,LULU,waiting,still to download,0,0,710,
+MXIM,2018-12-03,2021-08-27,,label,MXIM,waiting,still to download,0,0,689,
+BLDR,2023-12-18,2026-08-18,,label,BLDR,waiting,still to download,0,0,668,
+UBER,2023-12-18,2026-08-18,,label,UBER,waiting,still to download,0,0,668,
+SIG,2015-07-29,2018-03-16,,label,SIG,waiting,still to download,0,109,555,
+DECK,2024-03-18,2026-08-18,,label,DECK,waiting,still to download,0,0,607,
+SMCI,2024-03-18,2026-08-18,,label,SMCI,waiting,still to download,0,0,607,
+CPAY,2024-03-25,2026-08-18,Corpay (FleetCor until 2024),label,CPAY,waiting,still to download,0,0,602,
+SOLV,2024-04-01,2026-08-18,,label,SOLV,waiting,still to download,0,0,598,
+GEV,2024-04-02,2026-08-18,,label,GEV,waiting,still to download,0,0,597,
+OGN,2021-06-04,2023-10-17,,label,OGN,waiting,still to download,0,0,597,
+CDAY,2021-09-20,2024-01-31,Dayforce (Ceridian until 2024),label,DAY,waiting,still to download,0,0,595,
+BHGE,2017-07-04,2019-10-17,"Baker Hughes (Baker Hughes, a GE company until 2019)",label,BKR,waiting,still to download,0,0,577,
+VST,2024-05-08,2026-08-18,,label,VST,waiting,still to download,0,0,571,
+VIAC,2019-12-05,2022-02-16,"Paramount Global (CBS until 2019, ViacomCBS until 2022)",check,PARA,waiting,"still to download, then to check",0,0,555,"ViacomCBS: the PARA file Tiingo serves starts in 2021, so it misses 2019 to 2021 and may be another security; check its prices"
+CRWD,2024-06-24,2026-08-18,,label,CRWD,waiting,still to download,0,0,540,
+GDDY,2024-06-24,2026-08-18,,label,GDDY,waiting,still to download,0,0,540,
+KKR,2024-06-24,2026-08-18,,label,KKR,waiting,still to download,0,0,540,
+AYI,2016-05-03,2018-06-15,,label,AYI,waiting,still to download,0,0,535,
+SW,2024-07-08,2026-08-18,Smurfit Westrock,label,SW,waiting,still to download,0,0,531,
+ENDP,2015-01-27,2017-03-01,,relabel,ENDPQ,waiting,still to download,0,236,292,Endo's label after its 2022 bankruptcy; the file starts in 2000
+DAY,2024-02-01,2026-02-06,Dayforce (Ceridian until 2024),label,DAY,waiting,still to download,0,0,506,
+SEDG,2021-12-20,2023-12-15,,label,SEDG,waiting,still to download,0,0,501,
+GMCR,2014-03-24,2016-03-02,,label,GMCR,waiting,still to download,0,449,41,
+DELL,2024-09-23,2026-08-18,Dell Technologies (listed in 2018),label,DELL,waiting,still to download,0,0,477,
+ERIE,2024-09-23,2026-08-18,,label,ERIE,waiting,still to download,0,0,477,
+PLTR,2024-09-23,2026-08-18,,label,PLTR,waiting,still to download,0,0,477,
+EVHC,2016-12-02,2018-10-10,,label,EVHC,waiting,still to download,0,0,467,
+TPL,2024-11-26,2026-08-18,,label,TPL,waiting,still to download,0,0,431,
+BHF,2017-08-07,2019-04-01,,label,BHF,waiting,still to download,0,0,415,
+APO,2024-12-23,2026-08-18,,label,APO,waiting,still to download,0,0,413,
+CPRI,2018-09-19,2020-05-11,Capri Holdings (Michael Kors until 2018),label,CPRI,waiting,still to download,0,0,413,
+LII,2024-12-23,2026-08-18,,label,LII,waiting,still to download,0,0,413,
+WDAY,2024-12-23,2026-08-18,,label,WDAY,waiting,still to download,0,0,413,
+NKTR,2018-03-19,2019-10-02,,label,NKTR,waiting,still to download,0,0,389,
+PENN,2021-03-22,2022-09-16,,label,PENN,waiting,still to download,0,0,377,
+DASH,2025-03-24,2026-08-18,,label,DASH,waiting,still to download,0,0,353,
+EXE,2025-03-24,2026-08-18,,label,EXE,waiting,still to download,0,0,353,
+TKO,2025-03-24,2026-08-18,,label,TKO,waiting,still to download,0,0,353,
+WSM,2025-03-24,2026-08-18,,label,WSM,waiting,still to download,0,0,353,
+WCG,2018-09-17,2020-01-27,,label,WCG,waiting,still to download,0,0,342,
+COIN,2025-05-19,2026-08-18,,label,COIN,waiting,still to download,0,0,314,
+DDOG,2025-07-09,2026-08-18,,label,DDOG,waiting,still to download,0,0,280,
+TTD,2025-07-18,2026-08-18,,label,TTD,waiting,still to download,0,0,273,
+XYZ,2025-07-23,2026-08-18,,label,XYZ,waiting,still to download,0,0,270,
+PSKY,2025-08-08,2026-08-18,Paramount Skydance,label,SKYD,waiting,still to download,0,0,258,
+CPGX,2015-07-02,2016-06-30,,label,CPGX,waiting,still to download,0,127,125,
+IBKR,2025-08-28,2026-08-18,,label,IBKR,waiting,still to download,0,0,244,
+BXLT,2015-07-01,2016-06-02,,label,BXLT,waiting,still to download,0,128,105,
+APP,2025-09-22,2026-08-18,,label,APP,waiting,still to download,0,0,228,
+EME,2025-09-22,2026-08-18,,label,EME,waiting,still to download,0,0,228,
+HOOD,2025-09-22,2026-08-18,,label,HOOD,waiting,still to download,0,0,228,
+SNDK,2025-11-28,2026-08-18,Sandisk (spun off from Western Digital in 2025),label,SNDK,waiting,still to download,0,0,180,
+ARES,2025-12-11,2026-08-18,,label,ARES,waiting,still to download,0,0,171,
+CRH,2025-12-22,2026-08-18,,label,CRH,waiting,still to download,0,0,164,
+CVNA,2025-12-22,2026-08-18,,label,CVNA,waiting,still to download,0,0,164,
+FIX,2025-12-22,2026-08-18,,label,FIX,waiting,still to download,0,0,164,
+CIEN,2026-02-09,2026-08-18,,label,CIEN,waiting,still to download,0,0,132,
+VNT,2020-10-12,2021-03-19,,label,VNT,waiting,still to download,0,0,110,
+COHR,2026-03-23,2026-08-18,,label,COHR,waiting,still to download,0,0,103,
+LITE,2026-03-23,2026-08-18,,label,LITE,waiting,still to download,0,0,103,
+VRT,2026-03-23,2026-08-18,,label,VRT,waiting,still to download,0,0,103,
+CASY,2026-04-09,2026-08-18,,label,CASY,waiting,still to download,0,0,91,
+BJS,2010-01-04,2010-04-28,,label,BJS,waiting,still to download,80,0,0,
+VEEV,2026-05-07,2026-08-18,,label,VEEV,waiting,still to download,0,0,71,
+SATS,2026-03-23,2026-06-23,EchoStar,label,ECHO,waiting,still to download,0,0,64,
+AMTM,2024-09-30,2024-12-20,,label,AMTM,waiting,still to download,0,0,59,
+CMCSK,2015-09-21,2015-12-11,,label,CMCSK,waiting,still to download,0,59,0,
+FDXF,2026-06-01,2026-08-18,,label,FDXF,waiting,still to download,0,0,55,
+FLEX,2026-06-22,2026-08-18,,label,FLEX,waiting,still to download,0,0,41,
+MRVL,2026-06-22,2026-08-18,,label,MRVL,waiting,still to download,0,0,41,
+ECHO,2026-06-24,2026-08-18,EchoStar,label,ECHO,waiting,still to download,0,0,39,
+PBG,2010-01-04,2010-02-26,Pepsi Bottling Group (bought by PepsiCo in 2010),label,PBG,waiting,still to download,38,0,0,
+HONA,2026-06-29,2026-08-18,,label,HONA,waiting,still to download,0,0,36,
+SOLS,2025-10-30,2025-12-19,,label,SOLS,waiting,still to download,0,0,36,
+FERG,2026-08-05,2026-08-18,,label,FERG,waiting,still to download,0,0,10,
+FCPT,2015-11-10,2015-11-16,Four Corners Property Trust (spun off from Darden),label,FCPT,waiting,still to download,0,5,0,
+MBC,2022-12-15,2022-12-16,MasterBrand (spun off from Fortune Brands),label,MBC,waiting,still to download,0,0,2,
+RDDT,2026-08-18,2026-08-18,,label,RDDT,waiting,still to download,0,0,1,
+TFCF,2019-03-19,2019-03-19,Twenty-First Century Fox class B,label,TFCF,waiting,still to download,0,0,1,
