@@ -52,9 +52,9 @@ EMPTIED = FIELDS[:6]  # the fields left empty on an empty day; the factors are k
 PRICED_KINDS = ("label", "relabel", "checked")
 
 
-def table_path(field: str) -> Path:
-    """Where a field's table is saved: data/processed/<field>.parquet."""
-    return PROCESSED_DIR / f"{field}.parquet"
+def table_path(field: str, folder: Path | None = None) -> Path:
+    """Where a field's table is saved: <folder>/<field>.parquet, in data/processed/ by default."""
+    return (PROCESSED_DIR if folder is None else Path(folder)) / f"{field}.parquet"
 
 
 def trading_days(

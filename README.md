@@ -43,6 +43,7 @@ src/alpha101/
     download.py    Phase 1: the request ledger and the download loop
     clean.py       Phase 1: the price files' events, fixes and tables
     universe.py    Phase 1: coverage by year and the constant universe
+    inputs.py      Phase 2: the formulas' inputs, loaded from the tables
     operators.py   Phase 2: the paper's operators
     alphas.py      Phase 2: the 101 formulas and their tags
     evaluate.py    Phase 3: the three-window test
@@ -69,3 +70,5 @@ Daily prices come from Tiingo's end-of-day API, with yfinance filling gaps. Inde
 ## Formulas
 
 `reference/alpha_tags.csv` tags each of the 101 formulas in Appendix A of the paper ([arXiv 1601.00991](https://arxiv.org/abs/1601.00991)) with the inputs it uses that free data lacks (vwap, the market cap and IndClass, an industry classification), its delay, and the windows of the average dollar volume it uses. Its status says how the alpha is computed: exactly as the paper gives it (52 alphas), with stand-ins (48: the typical price, (high + low + close) / 3, for vwap, and SIC codes from SEC EDGAR for IndClass), or not at all (Alpha 56, the only one that uses the market cap: average dollar volume, the obvious stand-in, measures trading rather than size). The paper's four delay-0 alphas, 42, 48, 53 and 54, trade at the next open like the rest. `alphas.read_alpha_tags` reads the table and checks it.
+
+`inputs.load_inputs` loads the nine tables as one set, checking that they fit together, and adds the other inputs the formulas use: returns, the close-to-close return of the adjusted close; vwap, the typical price; adv{d}, the mean dollar volume of the last d days for each of the twelve windows the formulas use, which needs a dollar volume on at least three quarters of those days; and the universe, the days each file's company was in the index, which only rank and the other cross-sectional operators look at. The tables start two years before the study, so the look-backs have history on 4 January 2010, and on those warm-up days the universe is the members of 4 January 2010. The stored prices are adjusted to each file's last day, so they use dividends and splits that came later: Apple's adjusted close on 4 January 2010 is $6.40, against the $214.01 it traded at. `Inputs.as_of(day)` gives every price and volume as it stood on a day, which the formulas that compare price levels or volumes across stocks need.

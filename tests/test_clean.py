@@ -342,6 +342,7 @@ def test_wide_tables_put_the_files_side_by_side_on_the_calendar():
     assert close.loc[dates[2], "A"] == pytest.approx(12)
 
 
-def test_each_table_has_its_own_parquet_file():
+def test_each_table_has_its_own_parquet_file(tmp_path):
     assert clean.table_path("close") == config.PROCESSED_DIR / "close.parquet"
+    assert clean.table_path("close", tmp_path) == tmp_path / "close.parquet"
     assert len(set(clean.FIELDS + [clean.MEMBER])) == 9
