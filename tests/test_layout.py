@@ -9,7 +9,14 @@ from alpha101 import config
 
 @pytest.mark.parametrize(
     "module",
-    ["alpha101.data", "alpha101.inputs", "alpha101.operators", "alpha101.alphas", "alpha101.evaluate"],
+    [
+        "alpha101.data",
+        "alpha101.inputs",
+        "alpha101.operators",
+        "alpha101.formulas",
+        "alpha101.alphas",
+        "alpha101.evaluate",
+    ],
 )
 def test_modules_import(module):
     importlib.import_module(module)

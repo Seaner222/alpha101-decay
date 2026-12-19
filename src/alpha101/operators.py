@@ -30,16 +30,27 @@ Choices the paper leaves open:
                           members: 0 if lowest and 1 if highest, (rank - 1) / (n - 1) for n
                           values, ties averaged
     stddev, covariance    divide by n - 1, for the n days present
-    flat windows          where every value present is the same, stddev and covariance
-                          are 0 and correlation is missing
+    flat windows          where every value present in either series is the same, stddev,
+                          covariance and correlation are 0: a series that does not move
+                          does not move with another (correlation would divide 0 by 0)
+    correlation           rounded to CORRELATION_DECIMALS places, so that two correlations
+                          equal in exact arithmetic tie instead of being put in order by
+                          rounding; the correlation of two runs of ts_rank values, which
+                          take only a few values, often repeats exactly
     signedpower           sign(x) |x|^a, as the name says; the paper writes x^a, which
                           agrees wherever the formulas use it, since their x is never negative
 
-stddev, covariance and correlation take two passes over each window: its means first, then
-the deviations from them. Running sums, which add the day entering a window and take away
-the day leaving it, are faster but carry the rounding of large earlier values into later
-windows. On the price tables, FRCB's adv20 fell from billions of dollars to hundreds, and
-running sums gave its 10-day correlation with the close as -16.9, against -0.39.
+Every sum over a window, the means inside stddev, covariance and correlation included, is
+added up from that window's own days, in the same order wherever the window sits, so a value
+depends on its window alone and not on the rows before it. Running sums, which add the day
+entering a window and take away the day leaving it, are faster but carry rounding from
+earlier rows into later windows. On the price tables, FRCB's adv20 fell from billions of
+dollars to hundreds, and running sums gave its 10-day correlation with the close as -16.9,
+against -0.39. Rounding too small to matter in one value can still decide the order of two
+values that are equal in exact arithmetic, which ts_rank and rank then turn into large
+differences: with running means, 13 of the formulas gave a day different values depending
+on how much history came before it. stddev, covariance and correlation take two passes over
+each window: its means first, then the deviations from them.
 
 In the formulas, sum(x, d) is ts_sum, abs(x) is absolute, and min(x, d) and max(x, d) are
 ts_min and ts_max.
@@ -57,6 +68,9 @@ import pandas as pd
 # The share of a window's days that must have a value for an operator over it to have one,
 # the same share as inputs.ADV_COVERAGE.
 COVERAGE = 0.75
+# The decimal places a correlation is rounded to: far more than any formula can use, far
+# fewer than the 16 or so at which rounding noise sits.
+CORRELATION_DECIMALS = 12
 
 
 def window_days(d) -> int:
@@ -101,7 +115,14 @@ def ts_sum(x: pd.DataFrame, d) -> pd.DataFrame:
     """The sum of x over the last d days, the paper's sum(x, d). With days missing, it is d
     times the mean of the days present."""
     days = window_days(d)
-    return _frame(days * _move(x, days, bn.move_mean), x)
+    values = _values(x)
+    present = ~np.isnan(values)
+    total = _window_sum(np.where(present, values, 0.0), days)
+    count = _window_sum(present.astype(float), days)
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        out = days * (total / count)
+    out[count < min_days(days)] = np.nan
+    return _frame(out, x)
 
 
 def product(x: pd.DataFrame, d) -> pd.DataFrame:
@@ -148,14 +169,17 @@ def covariance(x: pd.DataFrame, y: pd.DataFrame, d) -> pd.DataFrame:
 
 
 def correlation(x: pd.DataFrame, y: pd.DataFrame, d) -> pd.DataFrame:
-    """The correlation of x and y over the last d days on which both have a value. Missing if
-    either has the same value on all of those days, since it would then divide by zero."""
+    """The correlation of x and y over the last d days on which both have a value, rounded to
+    CORRELATION_DECIMALS places. 0 if either has the same value on all of those days: it
+    does not move, so the two do not move together."""
     days = window_days(d)
     spread = _spread(*_pair(x, y), days)
-    with np.errstate(divide="ignore", invalid="ignore"):
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
         out = spread.ab / np.sqrt(spread.aa * spread.bb)
     out = np.clip(np.where(np.isfinite(out), out, np.nan), -1.0, 1.0)
-    out[spread.flat | (spread.n < max(min_days(days), 2))] = np.nan
+    out = np.round(out, CORRELATION_DECIMALS)
+    out[spread.flat] = 0.0
+    out[spread.n < max(min_days(days), 2)] = np.nan
     return _frame(out, x)
 
 
@@ -364,12 +388,24 @@ class _Spread(NamedTuple):
     flat: np.ndarray
 
 
+def _window_sum(values: np.ndarray, days: int) -> np.ndarray:
+    """Down each column, the sum of each row's last days values, that row's included, added up
+    from those values alone and in the same order wherever the window sits: the row's own
+    value, then the day before's, and so on. A window longer than the table reaches back to
+    its start."""
+    rows = len(values)
+    total = np.zeros(values.shape)
+    with np.errstate(over="ignore", invalid="ignore"):
+        for k in range(min(days, rows)):  # the day k days ago
+            total[k:] += values[: rows - k]
+    return total
+
+
 def _spread(a: np.ndarray, b: np.ndarray | None, days: int) -> _Spread:
     """The sums of _Spread, in two passes: each window's means first, then the deviations from
-    them. A mean carries a little rounding from earlier rows, but a deviation measured from a
-    slightly wrong mean changes a sum of squares only by the square of that error, so large
-    earlier values leave nothing that matters. A flat window is found by comparing its max and
-    min, which involve no arithmetic."""
+    them. Every sum, the means' included, is added up from the window's own days, so the
+    result depends on the window alone. A flat window is found by comparing its max and min,
+    which involve no arithmetic."""
     rows = len(a)
     width = min(days, rows)
     present = ~np.isnan(a) if b is None else ~(np.isnan(a) | np.isnan(b))
@@ -377,12 +413,12 @@ def _spread(a: np.ndarray, b: np.ndarray | None, days: int) -> _Spread:
         empty = np.zeros(a.shape)
         return _Spread(empty, empty, empty, empty, empty.astype(bool))
     weight = present.astype(float)
-    n = bn.move_sum(weight, width, min_count=1, axis=0)
+    n = _window_sum(weight, width)
 
     def centred(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         filled = np.where(present, values, 0.0)
         with np.errstate(divide="ignore", invalid="ignore"):
-            mean = bn.move_sum(filled, width, min_count=1, axis=0) / n
+            mean = _window_sum(filled, width) / n
         return filled, np.nan_to_num(mean)
 
     def single_value(values: np.ndarray) -> np.ndarray:

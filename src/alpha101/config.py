@@ -18,6 +18,12 @@ RAW_DIR = DATA_DIR / "raw"  # one cached CSV per ticker (Phase 1)
 PROCESSED_DIR = DATA_DIR / "processed"  # Parquet tables: rows = dates, columns = tickers
 REPORTS_DIR = PROJECT_ROOT / "reports"
 REFERENCE_DIR = PROJECT_ROOT / "reference"  # hand-checked tables, kept in git
+# Your copy of the paper (arXiv 1601.00991) and its text, from which the formulas are read;
+# they stay local with the rest of data/, since WorldQuant keeps the copyright in the formulas.
+PAPER_DIR = DATA_DIR / "paper"
+PAPER_PDF = PAPER_DIR / "1601.00991.pdf"
+PAPER_TEXT = PAPER_DIR / "1601.00991.txt"
+ALPHAS_DIR = PROCESSED_DIR / "alphas"  # one Parquet table per alpha (Phase 2)
 
 # The study span. The paper's sample starts on 4 Jan 2010, and the membership file's
 # last change row is Tuesday 18 Aug 2026, so the study ends that day.

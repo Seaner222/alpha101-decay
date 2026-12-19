@@ -140,7 +140,7 @@ def slow(name: str, x: pd.DataFrame, y: pd.DataFrame | None, d) -> np.ndarray:
                 elif name == "covariance":
                     out[t, j] = 0.0 if flat else np.cov(va, vb, ddof=1)[0, 1]
                 else:
-                    out[t, j] = nan if flat else np.corrcoef(va, vb)[0, 1]
+                    out[t, j] = 0.0 if flat else np.corrcoef(va, vb)[0, 1]
     return out
 
 
@@ -301,12 +301,37 @@ def test_correlation_uses_the_days_on_which_both_have_a_value():
     assert column(op.covariance(x, y, 4))[-1] == approx(0.5)
 
 
-def test_a_flat_window_has_no_spread_even_after_large_values():
+def test_a_flat_window_has_no_spread_and_no_correlation_even_after_large_values():
     flat, other = frame([5e9, 3e9, 516, 516, 516, 516]), frame([1, 2, 3, 5, 4, 6])
     assert column(op.stddev(flat, 3))[-2:] == [0.0, 0.0]
     assert column(op.covariance(flat, other, 3))[-2:] == [0.0, 0.0]
-    assert np.isnan(column(op.correlation(flat, other, 3))[-2:]).all()
-    assert np.isnan(column(op.correlation(other, flat, 3))[-2:]).all()
+    assert column(op.correlation(flat, other, 3))[-2:] == [0.0, 0.0]
+    assert column(op.correlation(other, flat, 3))[-2:] == [0.0, 0.0]
+
+
+def test_a_flat_window_needs_its_days_like_any_other():
+    # Two days with a value are too few for a 4-day correlation, flat or not.
+    flat, other = frame([nan, nan, 516, 516]), frame([1, 2, 3, 5])
+    assert column(op.correlation(flat, other, 4)) == approx([nan, nan, nan, nan])
+    assert column(op.correlation(flat, other, 2)) == approx([nan, nan, nan, 0.0])
+
+
+def test_correlation_is_rounded_to_12_decimal_places():
+    x, y = random_tables()
+    out = op.correlation(x, y, 9).to_numpy()
+    kept = out[~np.isnan(out)]
+    assert len(kept) > 100
+    assert np.array_equal(kept, np.round(kept, op.CORRELATION_DECIMALS))
+
+
+def test_correlations_equal_in_exact_arithmetic_tie():
+    # The same five pairs of sixths, like ts_rank values, in two orders: their correlations
+    # are equal, but the order of the sums would set them about 1e-16 apart.
+    x = np.array([5, 4, 3, 3, 6]) / 6
+    y = np.array([1, 5, 4, 0, 2]) / 6
+    order = [0, 4, 2, 1, 3]
+    out = op.correlation(frame(x, x[order]), frame(y, y[order]), 5).iloc[-1]
+    assert out["AAA"] == out["BBB"]
 
 
 def test_spread_stays_exact_after_a_fall_of_many_orders_of_magnitude():
@@ -548,6 +573,27 @@ def test_matches_a_slow_version_that_takes_one_window_at_a_time(name, d):
     np.testing.assert_allclose(
         run(name, x, y, d).to_numpy(), expected, rtol=1e-9, atol=1e-12, equal_nan=True
     )
+
+
+@pytest.mark.parametrize("name", ONE + TWO)
+@pytest.mark.parametrize("d", [3, 9.7, 20])
+def test_a_window_s_value_depends_on_that_window_alone(name, d):
+    # Values in the trillions, then ordinary ones. A running sum would carry the rounding of
+    # the trillions into the later windows, so a day's value would depend on whether the
+    # table starts before them; the value from the window's own rows must be the same, bit
+    # for bit.
+    rng = np.random.default_rng(11)
+    x = np.r_[rng.normal(1e12, 1e11, (40, 4)), rng.normal(0, 1, (40, 4))]
+    y = np.r_[rng.normal(-1e12, 1e11, (40, 4)), rng.normal(5, 1, (40, 4))]
+    x[:, 2] = np.r_[rng.integers(0, 3, 40) * 1e12, rng.integers(0, 3, 40)]  # ties
+    x[rng.random(x.shape) < 0.1] = nan
+    xs, ys = frame(*x.T), frame(*y.T)
+    full = run(name, xs, ys, d).to_numpy()
+    need = math.floor(d) + (1 if name in ("delay", "delta") else 0)
+    for t in range(60, 80):
+        rows = slice(t + 1 - need, t + 1)
+        part = run(name, xs.iloc[rows], ys.iloc[rows], d).to_numpy()
+        assert np.array_equal(part[-1], full[t], equal_nan=True)
 
 
 @pytest.mark.parametrize("name", ALL)
