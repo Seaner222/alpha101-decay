@@ -346,6 +346,22 @@ def test_the_operators_are_those_of_operators_py():
         assert same(run(formula, inputs, groups), on_members(inputs, expected)), formula
 
 
+def test_evaluate_can_use_other_time_series_operators():
+    inputs = make_inputs()
+    close, member = inputs.close, inputs.universe
+    windows = []
+
+    def doubled_sum(x, d):
+        windows.append(d)
+        return 2 * op.ts_sum(x, d)
+
+    tree = fm.parse("sum(close, 3.5) + rank(close)")
+    out = evaluate(tree, inputs, operators={"sum": doubled_sum})
+    expected = 2 * op.ts_sum(close, 3) + op.rank(close, member)
+    assert same(out, on_members(inputs, expected)) and windows == [3.5]
+    assert same(run("sum(close, 3)", inputs), on_members(inputs, op.ts_sum(close, 3)))
+
+
 def test_volume_set_against_an_adv_is_read_as_the_dollar_volume():
     inputs = make_inputs()
     tree = fm.volume_in_dollars(fm.parse("(adv5 < volume) ? 1 : 0"))

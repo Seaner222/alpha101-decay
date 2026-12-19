@@ -47,6 +47,7 @@ src/alpha101/
     operators.py   Phase 2: the paper's operators
     formulas.py    Phase 2: the paper's notation, read from a local copy of the paper
     alphas.py      Phase 2: the alphas' tags, and their values day by day
+    crosscheck.py  Phase 2: the alphas set against a public implementation
     evaluate.py    Phase 3: the three-window test
 tests/             pytest suite
 scripts/           one-off checks
@@ -81,3 +82,21 @@ The cross-sectional operators `rank`, `scale` and `indneutralize` compare the fi
 The formulas themselves are not in this repository, since, as the paper's Appendix B says, WorldQuant keeps the copyright in them. `formulas.read_formulas` reads them from the text of a local copy of the paper instead: save the PDF from arXiv as `data/paper/1601.00991.pdf`, which git ignores, and run `scripts/extract_formulas.py`. The script runs pdftotext, which comes with Git for Windows and, on macOS, with Poppler (`brew install poppler`), saves the text beside the PDF, and checks each formula against its fingerprint in `reference/formula_hashes.csv`, the first 16 hex digits of the SHA-256 of its tokens, so that spacing does not change it but a minus sign lost in extraction does. `formulas.parse` turns a formula into a tree, checking each operator, input and window. Two of the paper's conventions need a reading: min(x, d) and max(x, d) with a number of days are ts_min and ts_max, and with two series the smaller and the larger at each point; and ^ binds tighter than a minus sign, so -x^2 is -(x^2), while in none of the 101 formulas does it matter whether it binds tighter or looser than + and -. The tests of the notation use formulas made up for them, and the tests of the paper's own formulas run only where its text has been extracted.
 
 `alphas.evaluate` computes a formula's tree on a set of inputs. Arithmetic that gives anything other than a finite number, such as a division by 0, gives a missing value; a comparison gives 1 or 0, which `||` and `&&` combine; `c ? x : y` takes x or y at each point; and each of them is missing where one of its sides is. Alphas 7 and 21 are read with the dollar volume where they set the volume against adv20. `alphas.compute_alphas` computes each alpha on each day from `Inputs.as_of(day)`, cut to the days its formula reads, so no value sees a later day, and the price levels and volumes are those of the day rather than ones adjusted for later dividends and splits. `scripts/build_alphas.py` builds the 82 alphas that can be computed now, all but Alpha 56 and the 18 that use IndClass, which wait for task 2.8's SIC codes, and saves one table per alpha in `data/processed/alphas/`, with the 4,181 study days as rows, the price files as columns and values only on member-days. It takes about 30 minutes and sends no requests. What the build of 19 December 2026 found, including how many alphas the prices as they stood change, is in `reports/alphas.md`.
+
+## Cross-check
+
+Task 2.7 sets the alphas against a public implementation of the paper, `101Alpha_code_1.py` in [yli188/WorldQuant_alpha101_code](https://github.com/yli188/WorldQuant_alpha101_code), which computes 82 of them with pandas, one stock at a time. That repository has no license, so this one neither holds nor runs its code: you download the file, read it, and run it yourself. Only the 18 alphas without rank, scale or indneutralize are compared, since that code ranks and scales each stock's values against the stock's own history, later days included, rather than across the stocks of a day. `scripts/write_crosscheck_sample.py` draws 50 files from the 241 in the constant universe with every price and volume from 2008 to 2013, and writes their stored adjusted prices to `data/crosscheck/sample/`, one CSV per file, in the column names of China's Wind database, which that code reads. Then, from this folder, download the file at the repository's one commit and run it:
+
+```powershell
+New-Item -ItemType Directory -Force data\crosscheck\code
+Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/yli188/WorldQuant_alpha101_code/3bb9918dd7b62039f41a585a9e37bfd67ce3719f/101Alpha_code_1.py" -OutFile data\crosscheck\code\101Alpha_code_1.py
+.venv\Scripts\python -I scripts\run_yli188.py
+```
+
+```bash
+mkdir -p data/crosscheck/code
+curl -o data/crosscheck/code/101Alpha_code_1.py "https://raw.githubusercontent.com/yli188/WorldQuant_alpha101_code/3bb9918dd7b62039f41a585a9e37bfd67ce3719f/101Alpha_code_1.py"
+.venv/bin/python -I scripts/run_yli188.py
+```
+
+`run_yli188.py` imports the file without putting its folder on Python's path, computes the 18 alphas on each sample file, recording any that fail, and saves their values in `data/crosscheck/theirs/`. `scripts/compare_crosscheck.py` then computes the same alphas with this project's code in four stages: as written; with that code's conventions, ts_rank from 1 to d, windows rounded to the nearest day and adv in shares; with the changes it makes to five of the formulas; and with pandas' running sums. Each mismatch is put down to the stage that removes it, in `reports/crosscheck.md`.

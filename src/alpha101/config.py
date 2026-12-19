@@ -24,6 +24,8 @@ PAPER_DIR = DATA_DIR / "paper"
 PAPER_PDF = PAPER_DIR / "1601.00991.pdf"
 PAPER_TEXT = PAPER_DIR / "1601.00991.txt"
 ALPHAS_DIR = PROCESSED_DIR / "alphas"  # one Parquet table per alpha (Phase 2)
+# The cross-check of task 2.7: its sample, the outside code it runs, and that code's values.
+CROSSCHECK_DIR = DATA_DIR / "crosscheck"
 
 # The study span. The paper's sample starts on 4 Jan 2010, and the membership file's
 # last change row is Tuesday 18 Aug 2026, so the study ends that day.

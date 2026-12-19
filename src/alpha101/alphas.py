@@ -26,7 +26,7 @@ import dataclasses
 import math
 import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import numpy as np
@@ -209,13 +209,19 @@ def computable(tags: pd.DataFrame, groups: dict[str, pd.Series] | None = None) -
 
 
 def evaluate(
-    node: tuple, inputs: Inputs, groups: dict[str, pd.Series] | None = None
+    node: tuple,
+    inputs: Inputs,
+    groups: dict[str, pd.Series] | None = None,
+    operators: Mapping[str, Callable] | None = None,
 ) -> pd.DataFrame:
     """The formula's tree computed on inputs: a table with their days and files, missing
     outside the universe. groups gives each IndClass level's groups, a label by file, for
-    indneutralize. Raises ValueError if the formula reads cap, an adv window the inputs
-    lack, or an IndClass level without groups."""
-    value = _Evaluation(inputs, groups or {}).value(node)
+    indneutralize. operators, by the formulas' names, replace the time-series operators of
+    operators.py: each takes the same arguments as the one it replaces and returns a table
+    like it, which the cross-check of task 2.7 uses to compute an alpha the way other code
+    does. Raises ValueError if the formula reads cap, an adv window the inputs lack, or an
+    IndClass level without groups."""
+    value = _Evaluation(inputs, groups or {}, operators or {}).value(node)
     like = inputs.close
     values = np.full(like.shape, value, dtype=float) if np.ndim(value) == 0 else value
     member = inputs.universe.to_numpy(dtype=bool)
@@ -277,8 +283,14 @@ class _Evaluation:
     """One formula computed on one set of inputs. A value is a number or an array with the
     inputs' days as rows and files as columns."""
 
-    def __init__(self, inputs: Inputs, groups: dict[str, pd.Series]):
+    def __init__(
+        self,
+        inputs: Inputs,
+        groups: dict[str, pd.Series],
+        operators: Mapping[str, Callable] | None = None,
+    ):
         self.inputs, self.groups, self.like = inputs, groups, inputs.close
+        self.operators = operators or {}
 
     def table(self, value) -> pd.DataFrame:
         values = np.full(self.like.shape, value, dtype=float) if np.ndim(value) == 0 else value
@@ -325,7 +337,8 @@ class _Evaluation:
     def call(self, name: str, arguments: tuple):
         if name in WINDOWED:
             series = [self.table(self.value(argument)) for argument in arguments[:-1]]
-            return _operator(name)(*series, arguments[-1][1]).to_numpy()
+            function = self.operators.get(name, _operator(name))
+            return function(*series, arguments[-1][1]).to_numpy(dtype=float)
         if name in ("min", "max"):
             return _pointwise(name, self.value(arguments[0]), self.value(arguments[1]))
         x = self.table(self.value(arguments[0]))
