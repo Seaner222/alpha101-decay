@@ -56,7 +56,7 @@ from alpha101 import operators as op
 from alpha101.alphas import evaluate
 from alpha101.config import CROSSCHECK_DIR, PAPER_END, STUDY_START
 from alpha101.data import PRICES_START
-from alpha101.formulas import WINDOWED, calls, names
+from alpha101.formulas import OTHERS, WINDOWED, calls, names
 from alpha101.inputs import Inputs
 
 # Their code, pinned to the repository's one commit.
@@ -561,6 +561,9 @@ class Agreement:
     differ: int  # both present, and not within tolerance
     only_ours: int  # present in this project's values alone
     only_theirs: int  # present in theirs alone
+    both: int = 0  # present in both
+    equal: int = 0  # present in both, and exactly the same number
+    largest: float = 0.0  # the largest difference where both are present, over the larger
 
     @property
     def mismatches(self) -> int:
@@ -588,14 +591,41 @@ def agreement(ours: pd.DataFrame, theirs: pd.DataFrame, start=COMPARE_START, end
     """How ours and theirs compare from start to end; see mismatches."""
     a, b = _aligned(ours, theirs, start, end)
     present_a, present_b = np.isfinite(a), np.isfinite(b)
+    both = present_a & present_b
     wrong = mismatches(ours, theirs, start, end, rtol, atol).to_numpy()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        gaps = np.abs(a - b) / np.maximum(np.abs(a), np.abs(b))
+    gaps = np.where(both & (a != b), gaps, 0.0)
     return Agreement(
         points=int(a.size),
         agree=int((~wrong).sum()),
-        differ=int((wrong & present_a & present_b).sum()),
+        differ=int((wrong & both).sum()),
         only_ours=int((present_a & ~present_b).sum()),
         only_theirs=int((~present_a & present_b).sum()),
+        both=int(both.sum()),
+        equal=int((both & (a == b)).sum()),
+        largest=float(gaps.max()) if gaps.size else 0.0,
     )
+
+
+def covered_operators(trees: Iterable[tuple]) -> tuple[list[str], list[str]]:
+    """The operators that trees call, and those of the others, apart from CROSS_SECTIONAL,
+    that none of them calls: what a comparison of their alphas can and cannot check."""
+    every = set(WINDOWED) | set(OTHERS)
+    used = set().union(*(calls(tree) for tree in trees)) & every
+    return sorted(used), sorted(every - used - set(CROSS_SECTIONAL))
+
+
+def checked_note(note: tuple[tuple[int, ...], str], counts: Iterable[int]) -> str:
+    """A note written after a run, which gives the mismatch counts by stage that it explains
+    and its text: the text if the counts are still those, and otherwise a line saying that
+    the note needs another look, so that a note never explains counts it was not written
+    for."""
+    written_for, text = note
+    if tuple(written_for) == tuple(counts):
+        return text
+    shown = ", ".join(f"{count:,}" for count in written_for)
+    return f"a note was written for other counts by stage ({shown}); it needs another look."
 
 
 def _aligned(ours: pd.DataFrame, theirs: pd.DataFrame, start, end) -> tuple[np.ndarray, np.ndarray]:

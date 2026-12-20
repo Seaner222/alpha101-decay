@@ -500,12 +500,28 @@ def test_agreement_counts_each_kind_of_point():
     result = cc.agreement(ours, theirs, start="2010-01-01", end="2010-12-31")
     # The first two days fall before the start. A agrees on 3 points: 3 against 3, missing
     # against missing, and inf, which counts as missing, against missing. B agrees on 2:
-    # 1 + 1e-10 against 1, within 1e-9 of 1, and 1e-13 against 0, within 1e-12.
-    assert result == cc.Agreement(points=8, agree=5, differ=1, only_ours=1, only_theirs=1)
+    # 1 + 1e-10 against 1, within 1e-9 of 1, and 1e-13 against 0, within 1e-12. Both have a
+    # value on 4 points, of which only 3 against 3 is exactly equal, and 1e-13 against 0 is
+    # the largest difference over the larger, 1.
+    assert result == cc.Agreement(points=8, agree=5, differ=1, only_ours=1, only_theirs=1,
+                                  both=4, equal=1, largest=1.0)
     assert result.mismatches == 3
     wrong = cc.mismatches(ours, theirs, start="2010-01-01", end="2010-12-31")
     assert wrong.index.equals(days[2:]) and list(wrong.columns) == ["A", "B"]
     assert wrong.to_numpy().tolist() == [[True, True], [False, False], [False, True], [False, False]]
+
+
+def test_agreement_gives_the_largest_difference_left():
+    days = pd.bdate_range("2010-01-04", periods=5)
+    ours = pd.DataFrame({"A": [2.0, -4.0, 8.0, nan, np.inf], "B": [1.0] * 5}, index=days)
+    theirs = pd.DataFrame({"A": [2.0, -4.0 * (1 + 2**-50), 8.0, 5.0, np.inf],
+                           "B": [1.0, 1.0, 1.0 + 2**-40, 1.0, 1.0]}, index=days)
+    result = cc.agreement(ours, theirs)
+    # An infinity on both sides counts as missing on both, so it is neither both nor equal.
+    assert (result.both, result.equal, result.mismatches) == (8, 6, 1)
+    assert result.largest == pytest.approx(2**-40, rel=1e-6)
+    same_values = cc.agreement(ours, ours)
+    assert (same_values.equal, same_values.largest) == (8, 0.0)
 
 
 def test_agreement_scales_its_tolerance_with_the_values():
@@ -522,6 +538,22 @@ def test_agreement_needs_the_same_files_and_days():
         cc.agreement(ours, ours.rename(columns={"A": "B"}))
     with pytest.raises(ValueError, match="same files and days"):
         cc.agreement(ours, ours.iloc[1:])
+
+
+def test_covered_operators_leave_out_the_cross_sectional_ones():
+    trees = [fm.parse("delta(close, 3) * ts_rank(open, 4)"), fm.parse("rank(open) + low")]
+    used, left = cc.covered_operators(trees)
+    assert used == ["delta", "rank", "ts_rank"]
+    assert "rank" not in left and "scale" not in left and "indneutralize" not in left
+    assert "delta" not in left and {"ts_argmax", "decay_linear", "covariance"} <= set(left)
+    assert set(used) | set(left) | {"scale", "indneutralize"} == set(fm.WINDOWED) | set(fm.OTHERS)
+
+
+def test_a_note_explains_only_the_counts_it_was_written_for():
+    note = ((5, 5, 0, 0), "the made-up reason.")
+    assert cc.checked_note(note, [5, 5, 0, 0]) == "the made-up reason."
+    stale = cc.checked_note(note, (5, 4, 0, 0))
+    assert "another look" in stale and "5, 5, 0, 0" in stale
 
 
 def test_the_whole_cross_check_on_made_up_code(stand_in, tmp_path):
