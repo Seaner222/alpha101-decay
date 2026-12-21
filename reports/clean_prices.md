@@ -1,6 +1,6 @@
 # What cleaning the saved price files found
 
-Phase 1, task 1.5, built on 17 December 2026 from the 497 price files that the December download saved in `data/raw/tiingo/prices/`. The tables use 493 of them: LO's file has no rows, and the GENZ, LSI and MIL files hold other companies' prices. The build, `scripts/build_prices.py`, sent no requests. It is rerun when January's files arrive.
+Phase 1, task 1.5, built on 17 December 2026 from the 497 price files that the December download saved in `data/raw/tiingo/prices/`. The tables use 493 of them: LO's file has no rows, and the GENZ, LSI and MIL files hold other companies' prices. The build, `scripts/build_prices.py`, sent no requests. It is rerun when January's files arrive. Phase 3, task 3.1, widened the screen on 21 December 2026 and ran the build again with seven more decisions.
 
 ## The tables
 
@@ -31,24 +31,24 @@ Because of the rule, **an event changes the adjusted return of its own day and n
 
 ## The screen and the fixes
 
-Most events are right. A screen picks out the ones a person must look at, on the days that matter: each row's days in the index and the 250 trading days before its first day, which the look-backs reach. R3 also looks at the 5 days after a row's last day.
+Most events are right. A screen picks out the ones a person must look at, on the days that matter: each row's days in the index, the 250 trading days before its first day, which the look-backs reach, and the 2 trading days after its last day, whose opens the forward returns of its last two days reach (task 3.1). R3 also looks at the 5 days after a row's last day.
 
 | Rule | What it flags | Days |
 |---|---|---|
-| R1 | a dividend of 5% or more of the close before, which the close did not fall by half of | 22 |
-| R2 | a dividend of 5% or more, or a split, on a day whose adjusted return is beyond 10% | 16 |
+| R1 | a dividend of 5% or more of the close before, which the close did not fall by half of | 25 |
+| R2 | a dividend of 5% or more, or a split, on a day whose adjusted return is beyond 10% | 20 |
 | R3 | a move beyond 20% with no event, in the 5 days from a row's first day or the 5 after its last, where a file may join two companies | 4 |
-| R4 | a split that is no simple ratio (no number of old shares up to 20 makes the new ones whole), as when a spin-off is filed as a split | 37 |
+| R4 | a split that is no simple ratio (no number of old shares up to 20 makes the new ones whole), as when a spin-off is filed as a split | 42 |
 
-It flags 68 days in 47 files: 53 member days, 12 in look-backs and 3 just after a row's last day. Eleven of them break two rules. Each flagged day has a decision in the hand table `reference/price_fixes.csv`, with its evidence. The table also has 33 rows for days the screen does not flag. The build stops on a flagged day with no decision, and on a decision whose day the file no longer lists the same way, which a new download could cause.
+It flags 75 days in 53 files: 53 member days, 12 in look-backs and 10 just after a row's last day. Sixteen of them break two rules. Each flagged day has a decision in the hand table `reference/price_fixes.csv`, with its evidence. The table also has 33 rows for days the screen does not flag. The build stops on a flagged day with no decision, and on a decision whose day the file no longer lists the same way, which a new download could cause.
 
 | Fix | Rows | Meaning | Examples |
 |---|---|---|---|
 | drop | 50 | the listed event never happened | the old Chubb's 32 dividends in the CB file; LyondellBasell's $15 in January 2019 and TE Connectivity's $7 in May 2014; First Horizon's $1.00 a quarter in 2009 and 2010, when it paid its dividends in shares; Baker Hughes' $17.50, listed a day early |
-| spinoff | 30 | a spin-off filed as a split: counted as the dividend that moves prices the same way, so volume is not scaled | Pentair and nVent; Merck and Organon; GE's two spin-offs; Honeywell's three; Aimco and Apartment Income REIT |
-| set | 6 | the right event, worked out from the evidence | the cash in the two CCEP joins; the Time Warner Cable and TripAdvisor spin-offs, valued from the TWC and TRIP files; Fox's split from News Corp, moved to the day the file switches; WK Kellogg, which Tiingo counts twice |
-| keep | 13 | right as listed | the Tyco and DuPont merger ratios; AIG's reverse split; Wynn's $4 special dividend; PG&E's 75% jump in January 2019 |
-| blank | 4 | the day cannot be valued, so its prices are left empty | CSC on 30 November 2015, without CSRA's prices; Aimco on 15 December 2020; Honeywell on 29 June 2026; Harris on 11 May 2009 |
+| spinoff | 32 | a spin-off filed as a split: counted as the dividend that moves prices the same way, so volume is not scaled | Pentair and nVent; Merck and Organon; GE's two spin-offs; Honeywell's three; Aimco and Apartment Income REIT |
+| set | 7 | the right event, worked out from the evidence | the cash in the two CCEP joins; the Time Warner Cable and TripAdvisor spin-offs, valued from the TWC and TRIP files; Fox's split from News Corp, moved to the day the file switches; WK Kellogg and Jefferies' Spectrum Brands shares, which Tiingo counts twice |
+| keep | 14 | right as listed | the Tyco and DuPont merger ratios; AIG's reverse split; Wynn's $4 special dividend; PG&E's 75% jump in January 2019 |
+| blank | 7 | the day cannot be valued, so its prices are left empty | CSC on 30 November 2015, without CSRA's prices; Aimco on 15 December 2020; Honeywell on 29 June 2026; Harris on 11 May 2009; the day after Sara Lee, ITT and Dean Foods left the index, each with a spin-off whose prices are not saved |
 
 What the fixes change, as the adjusted return on the day:
 
@@ -64,9 +64,10 @@ What the fixes change, as the adjusted return on the day:
 | BHI | 3 Jul 2017 | +37.9% | +5.8% |
 | LYB | 14 Jan 2019 | +17.1% | −0.3% |
 | FMC | 22 Feb 2019 | +14.5% | +0.4% |
+| JEF | 27 Sep 2019 | +3.9% | −2.7% |
 | K | 2 Oct 2023 | +0.5% | −5.6% |
 
-Without the old Chubb's dividends, ACE's adjusted return falls by 2.2 to 3.4 percentage points a year from 2010 to 2015. Without the spin-off filed as a split, Aimco's volume before 15 December 2020 is no longer 9.3 times too large.
+Without the old Chubb's dividends, ACE's adjusted return falls by 2.2 to 3.4 percentage points a year from 2010 to 2015. Without the spin-off filed as a split, Aimco's volume before 15 December 2020 is no longer 9.3 times too large, nor EQT's before 13 November 2018 1.84 times or TechnipFMC's before 16 February 2021 1.34 times. Counted once, Jefferies' Spectrum Brands shares no longer divide its prices before 27 September 2019 by a further 1.068, or multiply its volume by it.
 
 After the fixes, 21 moves beyond 40% remain on member days. All are real news, such as the collapse of SVB and First Republic in 2023, the oil crash of 9 March 2020, and bids for McAfee, Red Hat, Tenet and Cameron.
 
@@ -75,7 +76,7 @@ After the fixes, 21 moves beyond 40% remain on member days. All are real news, s
 A cell is empty, rather than filled with a guess, in three cases. The two factor tables keep their values on these days.
 
 1. **Frozen days.** On 3,133 days a file's open, high, low and close all repeat the day before's close: a missing bar, not a quiet day. 110 of them are member days; `reports/check_labels.md`, which looked only at the check labels' files, found two of these. 94 of the 110 have volume: Corning traded 87 million shares on 23 October 2013. They cluster: 10 fall on 1 August 2012, the day of Knight Capital's trading glitch, 5 on 23 October 2013 and 3 on 6 May 2010, the day of the flash crash. More than half of the 3,133, 1,769 days, come in runs of 20 days or more, all after the company's last day in the index: XTO Energy's file stays frozen for 659 days after Exxon bought it in June 2010.
-2. **Blanked by a fix.** Three member days and one look-back day, listed above.
+2. **Blanked by a fix.** Three member days, one look-back day and three days just after a row's last day, listed above.
 3. **No row in the file.** On 23 member days the file has no row, all at the end of a company that another bought: its shares stopped trading a few days before the index dropped it. Red Hat has 4 such days; Juniper, TSYS and Noble Energy have 3 each; six more files have the other 10. Inside their spans, 19 files miss 2,716 days, none of them member days, such as Chesapeake's 905 from March 2021 to October 2024, after it came out of bankruptcy.
 
 ## The vendor-label table
@@ -113,6 +114,7 @@ The last four lines, 43,823 member-days or 8.7%, have no prices at Tiingo; they 
 ## Still open
 
 1. **January.** Download the 265 labels left and the HOT and PARA files, check those two, and run the build again. The screen will flag the new files' events for decisions.
-2. **Three decisions to revisit.** DuPont on 3 June 2019 keeps Tiingo's +12.6%, which rests on Corteva's price: check it when January brings Corteva's file. Aimco on 15 December 2020 and CSC on 30 November 2015 stay empty until another source gives the prices of Apartment Income REIT, which the master list does not have, and of CSRA, whose label Tiingo gave to a later company.
+2. **Decisions to revisit.** DuPont on 3 June 2019 keeps Tiingo's +12.6%, which rests on Corteva's price: check it when January brings Corteva's file. Aimco on 15 December 2020 and CSC on 30 November 2015 stay empty until another source gives the prices of Apartment Income REIT, which the master list does not have, and of CSRA, whose label Tiingo gave to a later company. The days blanked after Sara Lee, ITT and Dean Foods left the index leave the forward returns of each one's last two days in it empty until the prices of D.E Master Blenders, Exelis and WhiteWave are found.
 3. **Small errors left.** First Horizon paid its dividends in new shares from 2008 to 2010, such as 2.67% in March 2009 and 1.50% in December 2009. The file lists each as a $1.00 cash dividend, which the table drops, so the adjusted returns miss them on those eight days; they can be set as splits once all eight rates are found. Lennar on 21 January 2025, and BD and FedEx in 2026, are judged from the prices alone. The cause of Honeywell's 0.9535 on 29 June 2026 is unknown.
 4. **For Phase 2.** Rank stocks among the day's members only: a file can hold prices on days its company was not a member, and NVLS's file holds an ETF from 2015. Use the factor tables wherever price levels or volumes are compared across stocks.
+5. **Ties at equal prices.** The prices as they stood carry the rounding of the factors that make them, so when two members' prices are equal, rounding decides whether they tie in a rank. When the alphas were rebuilt on the tables of task 3.1, 0.053% of their values moved by more than a billionth, all for that reason: with each day's prices rounded so that equal prices tie, the old and new tables give the same alphas on 18 check days. Rounding the prices as they stood, as `operators.py` rounds correlations, would make such ties exact.

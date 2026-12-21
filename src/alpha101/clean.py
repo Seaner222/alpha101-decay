@@ -135,10 +135,12 @@ def rule_misses(prices: pd.DataFrame, tolerance: float = 1e-6) -> pd.DataFrame:
 
 
 # The screen. Most events are right; these rules pick out the ones a person must look at.
-# They look only at the days that matter: a row's days in the index and the LOOK_BACK
-# trading days before its first day, which the formulas' look-backs reach (R3: the EDGE
-# days from its first day and after its last).
+# They look only at the days that matter: a row's days in the index, the LOOK_BACK trading
+# days before its first day, which the formulas' look-backs reach, and the AHEAD trading
+# days after its last, whose opens the forward returns of its last days reach (task 3.1).
+# R3 looks at the EDGE days from its first day and after its last.
 LOOK_BACK = 250
+AHEAD = 2
 EDGE = 5
 SCREEN_RULES = {
     "R1": "a dividend of 5% or more of the close before, which the close did not fall by half of",
@@ -167,8 +169,9 @@ def screen_events(
     prices is the file, rows the rows of price_sources it serves (first_day and last_day),
     and dates the trading calendar. Returns one row per flagged day, by date (SCREEN_COLUMNS):
     rules, the SCREEN_RULES it breaks joined by "+"; where, "member" for a day in the index,
-    "look-back" for one of the LOOK_BACK days before, or "after"; the close before and the
-    close; the listed dividend and split; and the day's adjusted return under the rule.
+    "look-back" for one of the LOOK_BACK days before, or "after" for one after the row's
+    last day; the close before and the close; the listed dividend and split; and the day's
+    adjusted return under the rule.
     """
     close, dividend, split = prices["close"], prices["divCash"], prices["splitFactor"]
     before = close.shift()
@@ -185,14 +188,16 @@ def screen_events(
 
     member = pd.Series(False, index=prices.index)
     look_back = member.copy()
+    ahead = member.copy()
     edges = member.copy()
     for row in rows.itertuples():
         first = dates.searchsorted(row.first_day)
         after = dates.searchsorted(row.last_day, side="right")
         member |= prices.index.isin(dates[first:after])
         look_back |= prices.index.isin(dates[max(0, first - LOOK_BACK):first])
+        ahead |= prices.index.isin(dates[after:after + AHEAD])
         edges |= prices.index.isin(dates[first:first + EDGE].append(dates[after:after + EDGE]))
-    matters = member | look_back
+    matters = member | look_back | ahead
     where = {"R1": matters, "R2": matters, "R3": edges, "R4": matters}
     broken = pd.DataFrame({rule: rules[rule].fillna(False) & where[rule] for rule in rules})
     flagged = broken.any(axis=1)

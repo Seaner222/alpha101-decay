@@ -322,6 +322,24 @@ def test_the_screen_flags_each_rule_on_the_days_that_matter():
     assert flagged.loc[1, "adjusted"] == pytest.approx(0.2)
 
 
+def test_the_screen_looks_two_days_past_a_rows_last_day():
+    # The forward returns of a row's last two days reach the opens of the next two days.
+    n = 300
+    dates = pd.bdate_range("2023-01-02", periods=n)
+    closes = np.full(n, 100.0)
+    dividends, splits = np.zeros(n), np.ones(n)
+    last = 285
+    dividends[last + 1] = 12  # R1 and R2: a 12% dividend, and the close did not fall
+    splits[last + 2], closes[last + 2:] = 1.487, 100 / 1.487  # R4: a spin-off filed as a split
+    dividends[last + 3] = 12  # the third day after: no forward return reaches it
+    frame = prices(closes, dividends=dividends, splits=splits, days=dates)
+    rows = pd.DataFrame({"first_day": [dates[270]], "last_day": [dates[last]]})
+    flagged = clean.screen_events("AAA", frame, rows, dates)
+    found = list(zip(flagged["date"], flagged["rules"], flagged["where"]))
+    assert found == [(dates[last + 1], "R1+R2", "after"), (dates[last + 2], "R4", "after")]
+    assert clean.AHEAD == 2
+
+
 # The tables.
 
 
