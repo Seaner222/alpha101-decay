@@ -12,7 +12,7 @@ alpha_001.parquet and so on, with the study days as rows and the price files as 
 values only on the days a file's company was in the index, and writes reports/alphas.md.
 Alpha 56 is skipped (reference/alpha_tags.csv). The 18 alphas that use IndClass take their
 groups from data/processed/industry.csv, which scripts/build_industry.py saves; without it,
-they wait. A full run takes about 40 minutes. Sends no requests.
+they wait. A full run takes about 45 minutes. Sends no requests.
 """
 
 from __future__ import annotations
