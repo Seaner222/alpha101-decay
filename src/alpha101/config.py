@@ -1,8 +1,9 @@
-"""Project paths, the study's date span and the Tiingo API key.
+"""Project paths, the study's date span, the Tiingo API key and the User-Agent for SEC.
 
 The key comes from the TIINGO_API_KEY environment variable or, if that is not set,
 from a .env file in the project root. Copy .env.example to .env and paste your key
-there; git ignores .env, so the key never reaches GitHub.
+there; git ignores .env, so the key never reaches GitHub. SEC_USER_AGENT, the name and
+email that SEC asks scripts to send, comes from the same two places.
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ PAPER_TEXT = PAPER_DIR / "1601.00991.txt"
 ALPHAS_DIR = PROCESSED_DIR / "alphas"  # one Parquet table per alpha (Phase 2)
 # The cross-check of task 2.7: its sample, the outside code it runs, and that code's values.
 CROSSCHECK_DIR = DATA_DIR / "crosscheck"
+# SEC's bulk file of company records, from which task 2.8 takes industry codes.
+EDGAR_DIR = RAW_DIR / "edgar"
 
 # The study span. The paper's sample starts on 4 Jan 2010, and the membership file's
 # last change row is Tuesday 18 Aug 2026, so the study ends that day.
@@ -66,6 +69,38 @@ def get_tiingo_key(env_file: Path | None = None) -> str:
             f"and paste your key from {TOKEN_PAGE}"
         )
     return key
+
+
+SEC_RULES_PAGE = "https://www.sec.gov/os/accessing-edgar-data"
+SEC_PLACEHOLDER = "your-name your-email@example.com"
+
+
+class MissingUserAgentError(RuntimeError):
+    """Raised when no name and email are configured for requests to SEC."""
+
+
+def get_sec_user_agent(env_file: Path | None = None) -> str:
+    """Return the User-Agent for requests to SEC: a name and an email.
+
+    SEC refuses scripts that do not name themselves this way. Like the Tiingo key, the
+    value comes from the environment variable SEC_USER_AGENT or, if that is not set,
+    from the .env file, so it never reaches GitHub. It must hold at least one word with
+    an @ in it (the email) and one without (the name).
+    """
+    agent = os.environ.get("SEC_USER_AGENT", "").strip()
+    if not agent:
+        path = env_file if env_file is not None else PROJECT_ROOT / ".env"
+        agent = (dotenv_values(path).get("SEC_USER_AGENT") or "").strip()
+    words = agent.split()
+    has_email = any("@" in word for word in words)
+    has_name = any("@" not in word for word in words)
+    if agent == SEC_PLACEHOLDER or not (has_email and has_name):
+        raise MissingUserAgentError(
+            "SEC_USER_AGENT is not set to a name and an email. Add a line"
+            f" SEC_USER_AGENT={SEC_PLACEHOLDER} with your own to .env in the project root;"
+            f" SEC's rules for scripts are at {SEC_RULES_PAGE}"
+        )
+    return agent
 
 
 def ensure_data_dirs() -> None:

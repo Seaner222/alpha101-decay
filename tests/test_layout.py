@@ -16,6 +16,7 @@ from alpha101 import config
         "alpha101.formulas",
         "alpha101.alphas",
         "alpha101.crosscheck",
+        "alpha101.edgar",
         "alpha101.evaluate",
     ],
 )

@@ -26,6 +26,7 @@ Python 3.12 or newer: the pinned numpy has no 3.11 wheels.
 
 - The Tiingo key lives only in `.env` (git-ignored). `.env.example` keeps the placeholder `your-key-here`. Before every commit, check that `git diff --cached` contains no key.
 - Send the key in the `Authorization: Token <key>` header, never in a URL. Free plan: 50 requests an hour, 1,000 a day, 1 GB a month, and reportedly 500 unique tickers a month.
+- `SEC_USER_AGENT`, the name and email that SEC asks scripts to send, also lives only in `.env`; `.env.example` keeps the placeholder `your-name your-email@example.com`. Never write the real one into a tracked file.
 - `data/` stays local: raw CSVs in `data/raw/`, Parquet tables in `data/processed/` with rows as dates and columns as tickers.
 - Pin every new dependency in `requirements.txt` and add a loose lower bound in `pyproject.toml`.
 - Every operator and alpha gets unit tests, and the tests run offline.
