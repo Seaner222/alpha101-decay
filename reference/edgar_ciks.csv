@@ -1,0 +1,32 @@
+file,cik,note
+AABA,,"Altaba (Yahoo! until 2017): SEC's record, CIK 1011006, has had no SIC code since the company became an investment fund in 2017"
+AES,874761,"AES Corp: Tiingo's file for AES ends on 2 Dec 2026, so the label is not taken as still trading; SEC's record still lists AES"
+AGN,1578845,"Allergan plc (Actavis plc until 2015): the file holds Watson and Actavis prices from 2010, and Watson Pharmaceuticals and Actavis Inc filed as CIK 884629 until 2013, with the same SIC code, 2834; not CIK 850693, the old Allergan Inc"
+AIV,922864,Aimco: Apartment Investment & Management Co
+BCR,9892,"C. R. Bard, which SEC names BARD C R INC"
+BRSL,353944,"International Game Technology, the old IGT, whose prices the BRSL file holds for its years in the index; not CIK 1619762, GTECH's IGT plc, since renamed Brightstar Lottery, whose SIC code is 7990, not 3990"
+CB,896159,"ACE Ltd, renamed Chubb Ltd in 2016: one record for both of the file's companies"
+CCEP,1491675,"Coca-Cola Enterprises, the new CCE of October 2010 to May 2016, which has most of the file's member-days; the old CCE (CIK 804055) has the same SIC code, 2086"
+CPPRQ,1166126,"J. C. Penney Company, Inc., the holding company since 2002, since renamed Old COPPER Company"
+CPWR,859014,Compuware Corp; the CPWR label has since passed to Ocean Thermal Energy Corp
+DD,1666700,"DuPont de Nemours (DowDuPont in 2017-19), which has most of the file's member-days; the old DuPont (CIK 30554, now EIDP) has SIC code 2820, not 2821: the same industry, another subindustry"
+DFS,1393612,Discover Financial Services
+ESRX,1532063,"Express Scripts Holding Co, the parent from April 2012; Express Scripts Inc (CIK 885721) before then has the same SIC code, 5912"
+ETFC,1015780,E*TRADE Financial Corp
+FDO,34408,Family Dollar Stores
+FRCB,,"First Republic Bank filed its reports with the FDIC, not SEC, so SEC has no record of it"
+HNZ,46640,"H. J. Heinz Co, since renamed Kraft Heinz Foods Co"
+IPG,51644,Interpublic Group of Companies
+JCI,833444,"Tyco International, renamed Johnson Controls International in 2016: one record for both of the file's companies"
+JDSU,912093,"JDS Uniphase, renamed Viavi Solutions in 2015"
+KRFT,1545158,"Kraft Foods Group, the 2012 spin-off; not CIK 1103982, the old Kraft Foods Inc, renamed Mondelez the day before Kraft Foods Group joined the index"
+LLL,1056239,"L-3 Communications Holdings, in the index until it merged into its subsidiary L3 Technologies (CIK 1039101) in 2016; both have SIC code 3663"
+MJN,1452575,"Mead Johnson Nutrition Co; CIK 1444904, of the same name, filed no reports"
+NEBLQ,1458891,"Noble Corp, the Swiss parent from 2009, later Noble Corp plc; not CIK 1169055, the Cayman company it replaced, now Noble Finance Co"
+NVLS,836106,Novellus Systems
+RRD,29669,R. R. Donnelley & Sons
+SBNY,,"Signature Bank filed its reports with the FDIC, not SEC; SEC's record named Signature Bank Corp (CIK 1288784) is incorporated in Colorado and filed only ownership reports"
+TAP,24545,Molson Coors Beverage Co (Molson Coors Brewing until 2020)
+TFCFA,1308161,Twenty-First Century Fox (News Corp until 2013)
+TSS,721683,Total System Services (TSYS)
+WINMQ,1282266,Windstream Holdings (Windstream Corp until 2013)

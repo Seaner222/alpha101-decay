@@ -252,6 +252,25 @@ def read_wikipedia_list(path: Path | None = None) -> pd.DataFrame:
     return members.sort_values("ticker", ignore_index=True)
 
 
+def read_wikipedia_codes(path: Path | None = None) -> pd.DataFrame:
+    """Read the list page's codes for each member on 7 Dec 2026.
+
+    Columns: ticker (as the page writes it: BRK.B, where Tiingo writes BRK-B), cik (the
+    company's SEC number; two share classes of one company share it) and sector (its GICS
+    sector).
+    """
+    table = _read_wikipedia_table(path or wikipedia_path("list"), "constituents")
+    columns = {"Symbol": "ticker", "CIK": "cik", "GICS Sector": "sector"}
+    if not set(columns) <= set(table.columns):
+        raise ValueError(f"unexpected columns in the list table: {list(table.columns)}")
+    codes = table[list(columns)].rename(columns=columns)
+    codes["cik"] = codes["cik"].astype(int)
+    _check_tickers(codes["ticker"], "the list table")
+    if codes["ticker"].duplicated().any():
+        raise ValueError("a ticker appears twice in the list table")
+    return codes.sort_values("ticker", ignore_index=True)
+
+
 EVIDENCE_COLUMNS = [
     "start_date",
     "start_name",

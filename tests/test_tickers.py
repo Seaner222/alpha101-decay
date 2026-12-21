@@ -131,6 +131,21 @@ def test_list_table_reads_ticker_name_and_join_date(tmp_path):
     ]
 
 
+def test_list_table_gives_each_members_sec_number_and_sector(tmp_path):
+    codes = data.read_wikipedia_codes(save(tmp_path, "list.html", LIST_HTML))
+    assert list(codes.columns) == ["ticker", "cik", "sector"]
+    assert codes.values.tolist() == [
+        ["BRK.B", 1067983, "Financials"],
+        ["META", 1326801, "Communication Services"],
+    ]
+
+
+def test_list_table_without_sec_numbers_raises(tmp_path):
+    html = LIST_HTML.replace("<th>CIK</th>", "<th>Founded</th>")
+    with pytest.raises(ValueError, match="unexpected columns"):
+        data.read_wikipedia_codes(save(tmp_path, "list.html", html))
+
+
 def test_wikipedia_pages_are_pinned_to_revisions():
     # A page's title alone would let a rerun read a later edit; a revision cannot change.
     for page, (title, revision) in data.WIKIPEDIA_PAGES.items():
