@@ -4,7 +4,7 @@ Do WorldQuant's [101 Formulaic Alphas](https://arxiv.org/abs/1601.00991) still p
 
 The paper tested its alphas on 2010 to 2013 data and deducted no trading costs. This project rebuilds the formulas in Python and runs the same tests in three windows on the point-in-time S&P 500: the paper's own sample (2010 to 2013), the gap before publication (2014 to 2015), and everything since (2016 onward).
 
-**Status:** setup (Phase 0).
+**Status:** Phase 3, the test: the forward returns are built.
 
 ## Setup
 
@@ -50,7 +50,7 @@ src/alpha101/
     crosscheck.py  Phase 2: the alphas set against a public implementation
     edgar.py       Phase 2: SEC's records of every filer
     industry.py    Phase 2: each price file's SEC record and industry code
-    evaluate.py    Phase 3: the three-window test
+    evaluate.py    Phase 3: the forward returns, and the three-window test to come
 tests/             pytest suite
 scripts/           one-off checks
 reference/         hand-checked tables, kept in git
@@ -120,3 +120,7 @@ open -e .env                             # add: SEC_USER_AGENT=Your Name you@exa
 ```
 
 A file's record is the one that lists its label, if the label still trades and Wikipedia's list of today's members gives the same record or the record's names are like the company's; failing that, the record that Wikipedia's list gives; failing that, the one record that went by one of the company's names while it was in the index and filed reports then. The hand-checked table `reference/edgar_ciks.csv` comes first: it decides the 31 files those ways leave in doubt, among them labels that passed to another company and files that hold an earlier company's prices, and leaves 3 without a code, two banks that reported to the FDIC rather than SEC and Altaba, which became a fund. SEC keeps one code per company, today's or its last, so a file has one label for the whole study. The build reads the zip in about half a minute and sends no requests. What the build of 21 December 2026 found, including a check against the GICS sectors on Wikipedia's list, is in `reports/industry.md`. With about 500 members, many four-digit codes hold one company, so on 22.6% of member-days a member is alone in its subindustry, and the alphas that neutralize by subindustry give it 0 there.
+
+## Forward returns
+
+Phase 3 sets each alpha against the return a trade on it earns. An alpha computed after day t's close is traded at the next open, so it earns fwd(t) = open(t+2) / open(t+1) - 1, from day t+1's open to day t+2's; the paper's four delay-0 alphas follow the same rule. `evaluate.forward_returns` computes it from the adjusted opens, so a dividend counts and a split does not, and keeps it on the days the company was in the index on day t, whether or not it is still there on day t+1. `evaluate.missing_forward_returns` says why a member-day has none: the tables end, the file ends, or an open is missing. `scripts/check_returns.py` computes the returns in a few seconds, checks that they start after day t's close, and writes `reports/forward_returns.md`, so no table of them is stored. Since the forward returns of a company's last two days in the index reach the opens of the next two days, the price screen of `scripts/build_prices.py` looks at those days too.
