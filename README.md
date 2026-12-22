@@ -4,7 +4,7 @@ Do WorldQuant's [101 Formulaic Alphas](https://arxiv.org/abs/1601.00991) still p
 
 The paper tested its alphas on 2010 to 2013 data and deducted no trading costs. This project rebuilds the formulas in Python and runs the same tests in three windows on the point-in-time S&P 500: the paper's own sample (2010 to 2013), the gap before publication (2014 to 2015), and everything since (2016 onward).
 
-**Status:** Phase 3, the test: the forward returns are built.
+**Status:** Phase 3, the test: the forward returns and the daily ICs are built.
 
 ## Setup
 
@@ -50,7 +50,7 @@ src/alpha101/
     crosscheck.py  Phase 2: the alphas set against a public implementation
     edgar.py       Phase 2: SEC's records of every filer
     industry.py    Phase 2: each price file's SEC record and industry code
-    evaluate.py    Phase 3: the forward returns, and the three-window test to come
+    evaluate.py    Phase 3: the forward returns and the daily IC, and the tests to come
 tests/             pytest suite
 scripts/           one-off checks
 reference/         hand-checked tables, kept in git
@@ -124,3 +124,7 @@ A file's record is the one that lists its label, if the label still trades and W
 ## Forward returns
 
 Phase 3 sets each alpha against the return a trade on it earns. An alpha computed after day t's close is traded at the next open, so it earns fwd(t) = open(t+2) / open(t+1) - 1, from day t+1's open to day t+2's; the paper's four delay-0 alphas follow the same rule. `evaluate.forward_returns` computes it from the adjusted opens, so a dividend counts and a split does not, and keeps it on the days the company was in the index on day t, whether or not it is still there on day t+1. `evaluate.missing_forward_returns` says why a member-day has none: the tables end, the file ends, or an open is missing. `scripts/check_returns.py` computes the returns in a few seconds, checks that they start after day t's close, and writes `reports/forward_returns.md`, so no table of them is stored. Since the forward returns of a company's last two days in the index reach the opens of the next two days, the price screen of `scripts/build_prices.py` looks at those days too.
+
+## Daily IC
+
+`evaluate.daily_ic` sets an alpha against the forward returns. Each study day, it ranks the members that have both an alpha value and a forward return twice, once by each, and takes the correlation of the two rankings: Spearman's rank correlation, the alpha's IC that day, from −1 to +1, with tied values sharing their average rank. Ranks are used rather than the values, so that one stock's extreme return counts for no more than any other stock's. A day needs at least 100 such stocks (`evaluate.MIN_STOCKS`), since below that, chance alone moves a day's IC about as much as the daily ICs' whole spread; in the build of 22 December 2026 only Alpha 84, which loses most of its values after sharp falls, had such days. Each alpha keeps the sign the paper gives it. `evaluate.window_means` averages each alpha's daily ICs in each of the three windows. `scripts/build_ic.py` computes the daily ICs of the 100 alphas in about a minute, saves them to `data/processed/ic.parquet`, with the number of stocks behind each in `data/processed/ic_stocks.parquet`, and writes `reports/ic.md`. The report also sets the four delay-0 alphas against the paper's own timing, the return from day t's close to day t+1's (`evaluate.same_close_returns`), and checks that ties decided by rounding leave the means alone.

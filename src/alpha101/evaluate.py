@@ -4,14 +4,18 @@ The timing rule: an alpha computed after day t's close is traded at the next ope
 earns fwd(t), the return from day t+1's open to day t+2's. The paper's four delay-0 alphas
 follow the same rule.
 
-Built: the forward returns (task 3.1). To build: daily rank IC, Newey-West t-statistics,
-the decay regression, the multiple-testing count, and the portfolio and cost model.
+Built: the forward returns (task 3.1) and the daily rank IC (task 3.2). To build:
+Newey-West t-statistics, the decay regression, the multiple-testing count, and the
+portfolio and cost model.
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+
+from alpha101.config import WINDOWS
+from alpha101.universe import window_of
 
 # Why a day in the universe has no forward return, in the order missing_forward_returns
 # tests them.
@@ -22,6 +26,12 @@ FWD_REASONS = {
     "not finite": "both opens are there, but the return is not a finite number",
 }
 MISSING_COLUMNS = ["date", "file", "reason"]
+IC_COLUMNS = ["ic", "stocks"]
+WINDOW_COLUMNS = ["mean", "days"]
+# A day's IC needs at least this many stocks with an alpha value and a forward return. Its
+# standard error from chance alone is about 1 / sqrt(stocks - 1), 0.1 at 100 stocks, as
+# much as the daily ICs' whole spread from day to day.
+MIN_STOCKS = 100
 
 
 def forward_returns(open_: pd.DataFrame, universe: pd.DataFrame) -> pd.DataFrame:
@@ -35,7 +45,7 @@ def forward_returns(open_: pd.DataFrame, universe: pd.DataFrame) -> pd.DataFrame
     fwd(t) is missing where either open is, where the return is not a finite number, and on
     the last two days, which have no later opens. Day t's own prices play no part.
     """
-    _check_tables(open_, universe)
+    _check_tables(universe, open_=open_)
     fwd = open_.shift(-2) / open_.shift(-1) - 1
     fwd = fwd.where(np.isfinite(fwd.to_numpy()))
     return fwd.where(universe)
@@ -63,12 +73,93 @@ def missing_forward_returns(open_: pd.DataFrame, universe: pd.DataFrame) -> pd.D
     )
 
 
-def _check_tables(open_: pd.DataFrame, universe: pd.DataFrame) -> None:
-    if not (open_.index.equals(universe.index) and open_.columns.equals(universe.columns)):
-        raise ValueError("open_ and universe must have the same days and files")
-    if not (open_.index.is_monotonic_increasing and open_.index.is_unique):
+def same_close_returns(close: pd.DataFrame, universe: pd.DataFrame) -> pd.DataFrame:
+    """close(t+1) / close(t) - 1, kept where universe is True on day t.
+
+    What an alpha traded at day t's own close earns: the paper's timing for its four delay-0
+    alphas, which this project trades at the next open like the rest (forward_returns). Only
+    the side note on those four uses it. close holds the adjusted closes, so a dividend
+    counts and a split does not; the return is missing where either close is, where it is
+    not a finite number, and on the last day.
+    """
+    _check_tables(universe, close=close)
+    ret = close.shift(-1) / close - 1
+    ret = ret.where(np.isfinite(ret.to_numpy()))
+    return ret.where(universe)
+
+
+def daily_ic(
+    alpha: pd.DataFrame, fwd: pd.DataFrame, universe: pd.DataFrame, min_stocks: int = MIN_STOCKS
+) -> pd.DataFrame:
+    """Each day's rank IC: the Spearman correlation between alpha(t) and fwd(t) across the
+    stocks of day t's universe that have both.
+
+    alpha, fwd and universe have the same days as rows and files as columns. fwd holds the
+    return each day's value earns, as forward_returns gives it, and universe is True on the
+    days a file's company is in the index. Each day, the stocks with a finite alpha value
+    and a finite return are ranked twice, by each, tied values sharing their average rank,
+    and the IC is the correlation of the two rankings, from -1 to +1. Its sign stays as
+    given: an alpha whose ICs are mostly negative is not flipped. The IC is missing on a day
+    with fewer than min_stocks such stocks, and on one where they all share one alpha value
+    or one return, since a correlation needs both to vary.
+
+    Returns one row per day with the IC and the number of stocks behind it (IC_COLUMNS);
+    the stocks are counted on every day, those under min_stocks too.
+    """
+    _check_tables(universe, alpha=alpha, fwd=fwd)
+    ok = universe.to_numpy() & np.isfinite(alpha.to_numpy()) & np.isfinite(fwd.to_numpy())
+    stocks = ok.sum(axis=1)
+    middle = (stocks[:, None] + 1) / 2  # the mean of n average ranks, ties or not
+    x = np.where(ok, alpha.where(ok).rank(axis=1).to_numpy() - middle, 0.0)
+    y = np.where(ok, fwd.where(ok).rank(axis=1).to_numpy() - middle, 0.0)
+    # Average ranks are whole or half numbers, so these sums are exact, and a day whose
+    # values all tie gives exactly 0.
+    xy, xx, yy = (x * y).sum(axis=1), (x * x).sum(axis=1), (y * y).sum(axis=1)
+    defined = (stocks >= min_stocks) & (xx > 0) & (yy > 0)
+    ic = np.full(len(stocks), np.nan)
+    ic[defined] = xy[defined] / np.sqrt(xx[defined] * yy[defined])
+    return pd.DataFrame({"ic": ic, "stocks": stocks}, index=alpha.index, columns=IC_COLUMNS)
+
+
+def window_means(
+    ic: pd.DataFrame, windows: dict[str, tuple[str, str]] = WINDOWS
+) -> pd.DataFrame:
+    """Each column's mean daily IC in each window, over the days that have an IC.
+
+    ic holds daily ICs, the days as rows and the alphas as columns, each column as
+    daily_ic's ic gives it; windows maps a name to its first and last day. Returns one row
+    per column and window, indexed by both in their order, with the mean and the number of
+    days it averages (WINDOW_COLUMNS). Days outside the windows play no part, and a window
+    without a day that has an IC gets no mean and 0 days.
+    """
+    label = window_of(ic.index, windows).reindex(ic.index)
+    values = ic.to_numpy(dtype=float)
+    mean = np.full((ic.shape[1], len(windows)), np.nan)
+    days = np.zeros((ic.shape[1], len(windows)), dtype=np.int64)
+    for k, name in enumerate(windows):
+        inside = values[(label == name).to_numpy()]
+        has = np.isfinite(inside)
+        days[:, k] = has.sum(axis=0)
+        some = days[:, k] > 0
+        mean[some, k] = np.where(has, inside, 0.0).sum(axis=0)[some] / days[some, k]
+    index = pd.MultiIndex.from_product([ic.columns, list(windows)],
+                                       names=[ic.columns.name, "window"])
+    return pd.DataFrame({"mean": mean.ravel(), "days": days.ravel()}, index=index,
+                        columns=WINDOW_COLUMNS)
+
+
+def _check_tables(universe: pd.DataFrame, **values: pd.DataFrame) -> None:
+    """Check that each table of values has the universe's days and files, that the days are
+    in order, each once, and that the universe holds True and False and the values floats."""
+    names = [*values, "universe"]
+    together = f"{', '.join(names[:-1])} and {names[-1]}"
+    for table in values.values():
+        if not (table.index.equals(universe.index) and table.columns.equals(universe.columns)):
+            raise ValueError(f"{together} must have the same days and files")
+    if not (universe.index.is_monotonic_increasing and universe.index.is_unique):
         raise ValueError("the days must be in order, each once")
     if not (universe.dtypes == bool).all():
         raise ValueError("universe must hold only True and False")
-    if not (open_.dtypes == float).all():
-        raise ValueError("open_ must hold floats")
+    for name, table in values.items():
+        if not (table.dtypes == float).all():
+            raise ValueError(f"{name} must hold floats")

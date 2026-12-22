@@ -1,14 +1,24 @@
-"""Phase 3, task 3.1: the forward returns. Every test runs offline on small made-up tables."""
+"""Phase 3, tasks 3.1 and 3.2: the forward returns and the daily IC. Every test runs offline
+on small made-up tables."""
+
+import warnings
 
 import numpy as np
 import pandas as pd
 import pytest
+from scipy.stats import spearmanr
 
 from alpha101.evaluate import (
     FWD_REASONS,
+    IC_COLUMNS,
+    MIN_STOCKS,
     MISSING_COLUMNS,
+    WINDOW_COLUMNS,
+    daily_ic,
     forward_returns,
     missing_forward_returns,
+    same_close_returns,
+    window_means,
 )
 
 DAYS = pd.bdate_range("2024-01-01", periods=8, name="date")
@@ -139,3 +149,143 @@ def test_missing_forward_returns_of_full_tables_are_the_last_two_days():
         (DAYS[6], "AAA"), (DAYS[6], "BBB"), (DAYS[7], "AAA"), (DAYS[7], "BBB")
     ]
     assert (found["reason"] == "end").all()
+
+
+# Task 3.2: the daily IC.
+
+FILES = ["AAA", "BBB", "CCC", "DDD", "EEE"]
+
+
+def frame(rows) -> pd.DataFrame:
+    """A table of the first len(rows) days, one list of values per day."""
+    rows = np.asarray(rows, dtype=float)
+    return pd.DataFrame(rows, index=DAYS[: len(rows)], columns=FILES[: rows.shape[1]])
+
+
+def test_a_perfect_order_gives_plus_one_and_a_reversed_one_minus_one():
+    fwd = frame([[0.01, 0.02, 0.03, 0.04, 0.05]] * 2)
+    alpha = frame([[1, 2, 3, 4, 50], [5, 4, 3, 2, 1]])  # only the order counts, not the 50
+    found = daily_ic(alpha, fwd, everyone(fwd), min_stocks=5)
+    assert list(found.columns) == IC_COLUMNS and found.index.equals(fwd.index)
+    assert found["ic"].tolist() == [1.0, -1.0]
+    assert found["stocks"].tolist() == [5, 5]
+
+
+def test_the_ic_is_spearmans_correlation_over_the_members_with_both_values():
+    rng = np.random.default_rng(32)
+    days = pd.bdate_range("2024-01-01", periods=40, name="date")
+    files = [f"F{k:02}" for k in range(30)]
+    shape = (len(days), len(files))
+    alpha = pd.DataFrame(rng.integers(0, 8, shape).astype(float), index=days, columns=files)
+    fwd = pd.DataFrame(np.round(rng.normal(0, 0.02, shape), 3), index=days, columns=files)
+    alpha = alpha.mask(rng.random(shape) < 0.1).mask(rng.random(shape) < 0.03, np.inf)
+    fwd = fwd.mask(rng.random(shape) < 0.1)
+    universe = pd.DataFrame(rng.random(shape) < 0.8, index=days, columns=files)
+    found = daily_ic(alpha, fwd, universe, min_stocks=3)
+    for day in days:
+        keep = universe.loc[day] & np.isfinite(alpha.loc[day]) & fwd.loc[day].notna()
+        assert found.loc[day, "stocks"] == keep.sum()
+        expected = spearmanr(alpha.loc[day, keep], fwd.loc[day, keep]).statistic
+        assert found.loc[day, "ic"] == pytest.approx(expected, abs=1e-12)
+
+
+def test_files_outside_the_universe_or_without_both_values_play_no_part():
+    fwd = frame([[0.01, 0.02, 0.03, 0.04, 0.05]])
+    alpha = frame([[1, 3, 2, 4, 5]])
+    universe = everyone(fwd)
+    # With EEE: 1 - 6 * 2 / (5 * 24); without it: 1 - 6 * 2 / (4 * 15).
+    assert daily_ic(alpha, fwd, universe, min_stocks=2)["ic"].iloc[0] == pytest.approx(0.9)
+    out = universe.copy()
+    out["EEE"] = False
+    no_alpha, no_fwd = alpha.copy(), fwd.copy()
+    no_alpha["EEE"] = np.nan
+    no_fwd["EEE"] = np.nan
+    for a, f, u in [(alpha, fwd, out), (no_alpha, fwd, universe), (alpha, no_fwd, universe)]:
+        found = daily_ic(a, f, u, min_stocks=2)
+        assert found["ic"].iloc[0] == pytest.approx(0.8)
+        assert found["stocks"].iloc[0] == 4
+
+
+def test_a_day_whose_values_all_tie_has_no_ic():
+    fwd = frame([[0.01, 0.02, 0.03, 0.04], [0.0] * 4, [0.01, 0.02, 0.03, 0.04]])
+    alpha = frame([[2.0] * 4, [1, 2, 3, 4], [1, 2, 3, 4]])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no division of 0 by 0 on the way
+        found = daily_ic(alpha, fwd, everyone(fwd), min_stocks=2)
+    assert found["ic"].isna().tolist() == [True, True, False]
+    assert found["ic"].iloc[2] == 1.0
+    assert found["stocks"].tolist() == [4, 4, 4]
+
+
+def test_a_day_under_the_floor_has_no_ic_but_its_stocks_are_counted():
+    fwd = frame([[0.01, 0.02, 0.03, 0.04, 0.05]] * 2)
+    alpha = frame([[1, 2, 3, 4, np.nan], [1, 2, 3, 4, 5]])
+    found = daily_ic(alpha, fwd, everyone(fwd), min_stocks=5)
+    assert found["ic"].isna().tolist() == [True, False]
+    assert found["stocks"].tolist() == [4, 5]
+    assert daily_ic(alpha, fwd, everyone(fwd), min_stocks=4)["ic"].tolist() == [1.0, 1.0]
+    assert MIN_STOCKS == 100
+    assert daily_ic(alpha, fwd, everyone(fwd))["ic"].isna().all()
+
+
+def test_day_ts_value_meets_the_return_from_the_next_open_to_the_one_after():
+    # A made-up signal in the order of the coming fwd(t) scores exactly 1 each day, so the
+    # IC sets day t's value against the return of days t+1 and t+2, not one already earned.
+    # The last two days have no forward return, so no stocks and no IC.
+    rng = np.random.default_rng(7)
+    open_ = pd.DataFrame(rng.uniform(10, 20, (len(DAYS), 5)), index=DAYS, columns=FILES)
+    universe = everyone(open_)
+    alpha = 3 * open_.shift(-2) / open_.shift(-1)
+    found = daily_ic(alpha, forward_returns(open_, universe), universe, min_stocks=5)
+    assert found["ic"].iloc[:6].tolist() == [1.0] * 6
+    assert found["ic"].iloc[6:].isna().all()
+    assert found["stocks"].tolist() == [5] * 6 + [0, 0]
+
+
+def test_daily_ic_checks_its_tables():
+    fwd = frame([[0.01, 0.02, 0.03]])
+    universe = everyone(fwd)
+    with pytest.raises(ValueError, match="alpha, fwd and universe must have the same days"):
+        daily_ic(fwd.rename(columns={"AAA": "ZZZ"}), fwd, universe)
+    with pytest.raises(ValueError, match="same days and files"):
+        daily_ic(fwd, fwd.iloc[:, :2], universe)
+    with pytest.raises(ValueError, match="True and False"):
+        daily_ic(fwd, fwd, universe.astype(float))
+    with pytest.raises(ValueError, match="alpha must hold floats"):
+        daily_ic(fwd.astype(object), fwd, universe)
+    with pytest.raises(ValueError, match="fwd must hold floats"):
+        daily_ic(fwd, fwd.astype(object), universe)
+
+
+def test_the_same_close_return_runs_from_day_ts_close_to_the_next():
+    close = table({"AAA": OPENS, "BBB": [10, 0, 5, 5, 5, 5, 5, 5]})
+    universe = everyone(close)
+    universe.iloc[3, 0] = False
+    ret = same_close_returns(close, universe)
+    expected = [1.0, 0.25, 0.2, np.nan, -0.5, 0.5, -0.5, np.nan]
+    np.testing.assert_allclose(ret["AAA"].to_numpy(), expected)
+    assert ret["BBB"].iloc[0] == -1.0 and np.isnan(ret["BBB"].iloc[1])  # 5 / 0
+    assert ret.index.equals(close.index) and ret.columns.equals(close.columns)
+
+
+def test_window_means_average_the_days_with_an_ic():
+    windows = {
+        "first": ("2024-01-01", "2024-01-03"),
+        "second": ("2024-01-04", "2024-01-08"),
+        "empty": ("2024-01-09", "2024-01-09"),
+    }
+    ic = pd.DataFrame(
+        {7: [0.1, np.nan, 0.3, -0.2, 0.0, 0.4, np.nan, 0.9],
+         8: [np.nan, np.nan, np.nan, 0.05, 0.15, np.nan, np.nan, 0.5]},
+        index=DAYS,
+    )
+    ic.columns.name = "alpha"
+    found = window_means(ic, windows)  # 10 January, the last day, is in no window
+    assert list(found.columns) == WINDOW_COLUMNS
+    assert found.index.names == ["alpha", "window"]
+    assert list(found.index) == [(alpha, name) for alpha in (7, 8) for name in windows]
+    np.testing.assert_allclose(found["mean"].to_numpy(),
+                               [0.2, 0.2 / 3, np.nan, np.nan, 0.1, np.nan])
+    assert found["days"].tolist() == [2, 3, 0, 0, 2, 0]
+    # By default the windows are the study's three, and every day of 2024 is in 2016-26.
+    assert window_means(ic).loc[(7, "2016-26"), "days"] == 6
