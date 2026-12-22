@@ -1,24 +1,28 @@
-"""Phase 3, tasks 3.1 and 3.2: the forward returns and the daily IC. Every test runs offline
-on small made-up tables."""
+"""Phase 3, tasks 3.1 to 3.3: the forward returns, the daily IC and its Newey-West tests.
+Every test runs offline on small made-up tables."""
 
 import warnings
 
 import numpy as np
 import pandas as pd
 import pytest
-from scipy.stats import spearmanr
+from scipy.stats import norm, spearmanr
+from statsmodels.stats.sandwich_covariance import S_hac_simple
 
 from alpha101.evaluate import (
     FWD_REASONS,
     IC_COLUMNS,
     MIN_STOCKS,
     MISSING_COLUMNS,
+    TEST_COLUMNS,
     WINDOW_COLUMNS,
     daily_ic,
     forward_returns,
     missing_forward_returns,
+    newey_west_lags,
     same_close_returns,
     window_means,
+    window_tests,
 )
 
 DAYS = pd.bdate_range("2024-01-01", periods=8, name="date")
@@ -289,3 +293,103 @@ def test_window_means_average_the_days_with_an_ic():
     assert found["days"].tolist() == [2, 3, 0, 0, 2, 0]
     # By default the windows are the study's three, and every day of 2024 is in 2016-26.
     assert window_means(ic).loc[(7, "2016-26"), "days"] == 6
+
+
+# Task 3.3: the Newey-West tests.
+
+ALL = {"all": ("2024-01-01", "2030-12-31")}
+
+
+def ic_frame(values, start: str = "2024-01-01") -> pd.DataFrame:
+    """One alpha's daily ICs, on business days from start."""
+    days = pd.bdate_range(start, periods=len(values), name="date")
+    return pd.DataFrame({7: values}, index=days, dtype=float).rename_axis(columns="alpha")
+
+
+def test_newey_west_lags_follow_the_rule_of_thumb():
+    assert [newey_west_lags(n) for n in (100, 504, 1006, 2669, 4179)] == [4, 5, 6, 8, 9]
+    # statsmodels' own choice when it is given no lags.
+    x = np.random.default_rng(1).normal(size=(1006, 1))
+    np.testing.assert_array_equal(S_hac_simple(x), S_hac_simple(x, nlags=newey_west_lags(1006)))
+
+
+def test_the_standard_error_is_newey_wests():
+    # In 300ths, the ICs' deviations from their mean of 4 are 5, -7, 2, 11, -10 and -1:
+    # their squares sum to 300 and their products with the day before's to -127. With one
+    # lag, weighted 1 - 1/2, the variance of the mean is (300 - 127) / 300^2 / 6^2.
+    tests = window_tests(ic_frame([0.03, -0.01, 0.02, 0.05, -0.02, 0.01]), ALL, lags=1)
+    assert list(tests.columns) == TEST_COLUMNS and list(tests.index) == [(7, "all")]
+    found = tests.iloc[0]
+    assert found["mean"] == pytest.approx(4 / 300, rel=1e-12)
+    assert found["se"] == pytest.approx(np.sqrt(173) / 1800, rel=1e-12)
+    assert found["t"] == pytest.approx(24 / np.sqrt(173), rel=1e-12)
+    assert found["p"] == pytest.approx(2 * norm.sf(24 / np.sqrt(173)), rel=1e-9)
+    assert (found["days"], found["lags"]) == (6, 1)
+
+
+def test_with_no_lags_it_is_the_plain_standard_error_of_the_mean():
+    y = np.random.default_rng(5).normal(0.01, 0.1, 300)
+    found = window_tests(ic_frame(y), ALL, lags=0).iloc[0]
+    assert found["se"] == pytest.approx(y.std(ddof=0) / np.sqrt(300), rel=1e-12)
+
+
+def test_streaks_widen_the_standard_error_and_alternation_narrows_it():
+    rng = np.random.default_rng(9)
+    streaky = np.repeat(rng.normal(0, 0.1, 50), 5)  # five days alike in a row
+    alternating = np.tile([0.1, -0.1], 125) + rng.normal(0, 0.01, 250)
+    for y, wider in ((streaky, True), (alternating, False)):
+        plain = window_tests(ic_frame(y), ALL, lags=0)["se"].iloc[0]
+        hac = window_tests(ic_frame(y), ALL, lags=5)["se"].iloc[0]
+        assert hac > 1.5 * plain if wider else hac < plain / 1.5
+
+
+def test_days_without_an_ic_or_outside_the_window_are_left_out():
+    y = np.random.default_rng(11).normal(0.01, 0.1, 40)
+    gappy = y.copy()
+    gappy[[3, 10, 11, 25]] = np.nan
+    left_out = window_tests(ic_frame(y[np.isfinite(gappy)]), ALL, lags=2)
+    pd.testing.assert_frame_equal(window_tests(ic_frame(gappy), ALL, lags=2), left_out)
+    january = {"january": ("2024-01-01", "2024-01-31")}  # the first 23 of the 40 days
+    found = window_tests(ic_frame(y), january, lags=2)
+    expected = window_tests(ic_frame(y[:23]), january, lags=2)
+    pd.testing.assert_frame_equal(found, expected)
+    assert found["days"].iloc[0] == 23
+
+
+def test_a_window_with_too_few_days_or_equal_ics_has_no_test():
+    windows = {
+        "one": ("2024-01-01", "2024-01-01"),
+        "none": ("2024-01-02", "2024-01-02"),
+        "equal": ("2024-01-03", "2024-01-05"),
+    }
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no mean of an empty window on the way
+        tests = window_tests(ic_frame([0.02, np.nan, 0.05, 0.05, 0.05]), windows)
+    np.testing.assert_allclose(tests["mean"].to_numpy(), [0.02, np.nan, 0.05], rtol=1e-12)
+    assert tests[["se", "t", "p"]].isna().all().all()
+    assert tests["days"].tolist() == [1, 0, 3]
+
+
+def test_the_lags_follow_the_rule_for_each_windows_days_unless_given():
+    rng = np.random.default_rng(13)
+    days = pd.bdate_range("2013-01-01", periods=700, name="date")
+    ic = pd.DataFrame(rng.normal(0, 0.1, (700, 2)), index=days, columns=[3, 4])
+    tests = window_tests(ic)  # 261 days in 2010-13, 439 in 2014-15 and none in 2016-26
+    assert tests["days"].tolist() == [261, 439, 0] * 2
+    rule = [newey_west_lags(n) for n in (261, 439, 0)]
+    assert tests["lags"].tolist() == rule * 2 and rule == [4, 5, 0]
+    assert (window_tests(ic, lags=3)["lags"] == 3).all()
+    with pytest.raises(ValueError, match="lags"):
+        window_tests(ic, lags=-1)
+
+
+def test_window_tests_agree_with_window_means():
+    rng = np.random.default_rng(17)
+    days = pd.bdate_range("2013-06-03", periods=900, name="date")
+    ic = pd.DataFrame(rng.normal(0.003, 0.1, (900, 3)), index=days, columns=[1, 2, 3])
+    ic = ic.mask(rng.random(ic.shape) < 0.05).rename_axis(columns="alpha")
+    tests, means = window_tests(ic), window_means(ic)
+    assert tests.index.equals(means.index) and tests.index.names == ["alpha", "window"]
+    assert tests["days"].tolist() == means["days"].tolist()
+    np.testing.assert_allclose(tests["mean"].to_numpy(), means["mean"].to_numpy(), rtol=1e-12)
+    np.testing.assert_allclose(tests["t"], tests["mean"] / tests["se"], rtol=1e-12)

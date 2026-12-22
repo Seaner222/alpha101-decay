@@ -4,7 +4,7 @@ Do WorldQuant's [101 Formulaic Alphas](https://arxiv.org/abs/1601.00991) still p
 
 The paper tested its alphas on 2010 to 2013 data and deducted no trading costs. This project rebuilds the formulas in Python and runs the same tests in three windows on the point-in-time S&P 500: the paper's own sample (2010 to 2013), the gap before publication (2014 to 2015), and everything since (2016 onward).
 
-**Status:** Phase 3, the test: the forward returns and the daily ICs are built.
+**Status:** Phase 3, the test: the forward returns, the daily ICs and their t-statistics are built.
 
 ## Setup
 
@@ -50,7 +50,7 @@ src/alpha101/
     crosscheck.py  Phase 2: the alphas set against a public implementation
     edgar.py       Phase 2: SEC's records of every filer
     industry.py    Phase 2: each price file's SEC record and industry code
-    evaluate.py    Phase 3: the forward returns and the daily IC, and the tests to come
+    evaluate.py    Phase 3: the forward returns, the daily IC and its t-statistics, and the rest to come
 tests/             pytest suite
 scripts/           one-off checks
 reference/         hand-checked tables, kept in git
@@ -128,3 +128,7 @@ Phase 3 sets each alpha against the return a trade on it earns. An alpha compute
 ## Daily IC
 
 `evaluate.daily_ic` sets an alpha against the forward returns. Each study day, it ranks the members that have both an alpha value and a forward return twice, once by each, and takes the correlation of the two rankings: Spearman's rank correlation, the alpha's IC that day, from −1 to +1, with tied values sharing their average rank. Ranks are used rather than the values, so that one stock's extreme return counts for no more than any other stock's. A day needs at least 100 such stocks (`evaluate.MIN_STOCKS`), since below that, chance alone moves a day's IC about as much as the daily ICs' whole spread; in the build of 22 December 2026 only Alpha 84, which loses most of its values after sharp falls, had such days. Each alpha keeps the sign the paper gives it. `evaluate.window_means` averages each alpha's daily ICs in each of the three windows. `scripts/build_ic.py` computes the daily ICs of the 100 alphas in about a minute, saves them to `data/processed/ic.parquet`, with the number of stocks behind each in `data/processed/ic_stocks.parquet`, and writes `reports/ic.md`. The report also sets the four delay-0 alphas against the paper's own timing, the return from day t's close to day t+1's (`evaluate.same_close_returns`), and checks that ties decided by rounding leave the means alone.
+
+## Significance
+
+`evaluate.window_tests` tests each alpha's mean IC in each window against zero. It regresses the window's daily ICs on a constant, whose estimate is their mean, with Newey and West's standard error (statsmodels' `cov_type="HAC"`), which allows for streaks: a persistent signal holds much the same positions for days, so its good and bad days cluster, and a plain standard error would make its t-statistic too large. The number of days apart whose ICs it links, the lags, follows Newey and West's rule of thumb (`evaluate.newey_west_lags`): 6, 5 and 8 in the three windows. `scripts/check_significance.py` computes the tests in a few seconds and writes `reports/significance.md`, so no table of them is stored. A t-statistic grows with the square root of the days, so the windows' counts of alphas with t > 3 cannot be compared as they stand: 2016-26 has 2.65 times the days of 2010-13.

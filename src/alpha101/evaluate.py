@@ -4,8 +4,8 @@ The timing rule: an alpha computed after day t's close is traded at the next ope
 earns fwd(t), the return from day t+1's open to day t+2's. The paper's four delay-0 alphas
 follow the same rule.
 
-Built: the forward returns (task 3.1) and the daily rank IC (task 3.2). To build:
-Newey-West t-statistics, the decay regression, the multiple-testing count, and the
+Built: the forward returns (task 3.1), the daily rank IC (task 3.2) and its Newey-West
+t-statistics (task 3.3). To build: the decay regression, the multiple-testing count, and the
 portfolio and cost model.
 """
 
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from statsmodels.regression.linear_model import OLS
 
 from alpha101.config import WINDOWS
 from alpha101.universe import window_of
@@ -28,6 +29,7 @@ FWD_REASONS = {
 MISSING_COLUMNS = ["date", "file", "reason"]
 IC_COLUMNS = ["ic", "stocks"]
 WINDOW_COLUMNS = ["mean", "days"]
+TEST_COLUMNS = ["mean", "se", "t", "p", "days", "lags"]
 # A day's IC needs at least this many stocks with an alpha value and a forward return. Its
 # standard error from chance alone is about 1 / sqrt(stocks - 1), 0.1 at 100 stocks, as
 # much as the daily ICs' whole spread from day to day.
@@ -146,6 +148,55 @@ def window_means(
                                        names=[ic.columns.name, "window"])
     return pd.DataFrame({"mean": mean.ravel(), "days": days.ravel()}, index=index,
                         columns=WINDOW_COLUMNS)
+
+
+def newey_west_lags(days: int) -> int:
+    """Newey and West's (1994) rule of thumb for how many lags a HAC standard error counts,
+    floor(4 (days / 100)^(2/9)): 6 for 1,000 days and 8 for 2,500. statsmodels uses it when
+    it picks the lags itself."""
+    return int(np.floor(4 * (days / 100) ** (2 / 9)))
+
+
+def window_tests(
+    ic: pd.DataFrame, windows: dict[str, tuple[str, str]] = WINDOWS, lags: int | None = None
+) -> pd.DataFrame:
+    """Each column's mean daily IC in each window, tested against zero.
+
+    The window's daily ICs are regressed on a constant, whose estimate is their mean, with
+    Newey and West's standard error (statsmodels' cov_type="HAC"). It adds the covariances
+    of the ICs of days up to lags apart, the k-th weighted 1 - k / (lags + 1), so that
+    streaks of good or bad days widen it, and it makes no small-sample correction; with no
+    lags it is the plain standard error of the mean. lags defaults to newey_west_lags of the
+    window's days with an IC. Days without an IC are left out, so the days on either side
+    count as neighbours. t is the mean over its standard error, and p the two-sided p-value
+    of t in the normal distribution.
+
+    ic holds daily ICs, the days as rows and the alphas as columns; windows maps a name to
+    its first and last day. Returns one row per column and window, indexed by both in their
+    order, with the mean, the standard error, t, p, the days with an IC and the lags
+    (TEST_COLUMNS). A window with fewer than 2 such days, or whose ICs are all equal, has a
+    mean at most, and no test.
+    """
+    if lags is not None and lags < 0:
+        raise ValueError("lags must be 0 or more")
+    label = window_of(ic.index, windows).reindex(ic.index)
+    values = ic.to_numpy(dtype=float)
+    rows = []
+    for k in range(ic.shape[1]):
+        for name in windows:
+            y = values[(label == name).to_numpy(), k]
+            y = y[np.isfinite(y)]
+            n = len(y)
+            lag = newey_west_lags(n) if lags is None else lags
+            row = [y.mean() if n else np.nan, np.nan, np.nan, np.nan, n, lag]
+            if n >= 2 and np.ptp(y) > 0:
+                fit = OLS(y, np.ones(n)).fit(cov_type="HAC", cov_kwds={"maxlags": lag})
+                row[1:4] = fit.bse[0], fit.tvalues[0], fit.pvalues[0]
+            rows.append(row)
+    index = pd.MultiIndex.from_product([ic.columns, list(windows)],
+                                       names=[ic.columns.name, "window"])
+    tests = pd.DataFrame(rows, index=index, columns=TEST_COLUMNS)
+    return tests.astype({"days": np.int64, "lags": np.int64})
 
 
 def _check_tables(universe: pd.DataFrame, **values: pd.DataFrame) -> None:
