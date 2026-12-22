@@ -1,5 +1,5 @@
-"""Phase 3, tasks 3.1 to 3.3: the forward returns, the daily IC and its Newey-West tests.
-Every test runs offline on small made-up tables."""
+"""Phase 3, tasks 3.1 to 3.4: the forward returns, the daily IC, its Newey-West tests and
+the decay regression. Every test runs offline on small made-up tables."""
 
 import warnings
 
@@ -7,19 +7,25 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy.stats import norm, spearmanr
+from statsmodels.regression.linear_model import OLS
 from statsmodels.stats.sandwich_covariance import S_hac_simple
 
 from alpha101.evaluate import (
+    DECAY_COLUMNS,
+    DECAY_TERMS,
     FWD_REASONS,
     IC_COLUMNS,
     MIN_STOCKS,
     MISSING_COLUMNS,
+    POOLED_TERMS,
     TEST_COLUMNS,
     WINDOW_COLUMNS,
     daily_ic,
+    decay_regression,
     forward_returns,
     missing_forward_returns,
     newey_west_lags,
+    pooled_decay,
     same_close_returns,
     window_means,
     window_tests,
@@ -393,3 +399,191 @@ def test_window_tests_agree_with_window_means():
     assert tests["days"].tolist() == means["days"].tolist()
     np.testing.assert_allclose(tests["mean"].to_numpy(), means["mean"].to_numpy(), rtol=1e-12)
     np.testing.assert_allclose(tests["t"], tests["mean"] / tests["se"], rtol=1e-12)
+
+
+# Task 3.4: the decay regression.
+
+# ic_frame's first 87 days fall into these: 23, 21 and 43 days.
+THREE = {
+    "first": ("2024-01-01", "2024-01-31"),
+    "second": ("2024-02-01", "2024-02-29"),
+    "third": ("2024-03-01", "2024-04-30"),
+}
+# Each term as a combination of the coefficients a, b and c.
+COMBINE = {"a": [1, 0, 0], "b": [0, 1, 0], "c": [0, 0, 1], "c - b": [0, -1, 1]}
+STATS = ["estimate", "se", "t", "p"]
+
+
+def three_windows(days: pd.DatetimeIndex) -> np.ndarray:
+    """The regression's design on days: a constant and THREE's two switches."""
+    second = (days >= "2024-02-01") & (days < "2024-03-01")
+    return np.column_stack([np.ones(len(days)), second, days >= "2024-03-01"]).astype(float)
+
+
+def newey_west_by_hand(y: np.ndarray, X: np.ndarray, lags: int):
+    """OLS estimates and their Newey-West covariance, written out: the covariances k days
+    apart weighted 1 - k / (lags + 1), and no small-sample correction."""
+    bread = np.linalg.inv(X.T @ X)
+    beta = bread @ X.T @ y
+    scores = X * (y - X @ beta)[:, None]
+    meat = scores.T @ scores
+    for k in range(1, lags + 1):
+        cross = scores[k:].T @ scores[:-k]
+        meat += (1 - k / (lags + 1)) * (cross + cross.T)
+    return beta, bread @ meat @ bread
+
+
+def panel(rng, alphas: int, days: int = 87, start: str = "2024-01-01") -> pd.DataFrame:
+    """Daily ICs of alphas that share a common daily part."""
+    index = pd.bdate_range(start, periods=days, name="date")
+    values = rng.normal(0.01, 0.1, (days, 1)) + rng.normal(0, 0.05, (days, alphas))
+    return pd.DataFrame(values, index=index, columns=range(1, alphas + 1)).rename_axis(
+        columns="alpha")
+
+
+def test_the_decay_regression_estimates_the_changes_in_the_window_means():
+    rng = np.random.default_rng(34)
+    ic = panel(rng, 3, days=110, start="2023-12-18")  # some days before and after THREE
+    ic = ic.mask(rng.random(ic.shape) < 0.1)
+    found = decay_regression(ic, THREE)
+    assert list(found.columns) == DECAY_COLUMNS and found.index.names == ["alpha", "term"]
+    assert list(found.index) == [(alpha, term) for alpha in (1, 2, 3) for term in DECAY_TERMS]
+    estimate = found["estimate"].unstack("term")
+    means = window_means(ic, THREE)
+    m = means["mean"].unstack("window")
+    expected = {"a": m["first"], "b": m["second"] - m["first"], "c": m["third"] - m["first"],
+                "c - b": m["third"] - m["second"]}
+    for term, values in expected.items():
+        np.testing.assert_allclose(estimate[term], values, rtol=0, atol=1e-14)
+    days = means["days"].groupby(level="alpha").sum()
+    assert (found["days"].unstack("term")["a"] == days).all()
+
+
+def test_with_no_lags_a_change_adds_the_variances_of_its_two_means():
+    # With no lags each window's mean has the variance sum(e^2) / n^2 of its own residuals,
+    # and the three means are uncorrelated.
+    y = np.random.default_rng(35).normal(0.01, 0.1, 87)
+    found = decay_regression(ic_frame(y), THREE, lags=0).loc[7]
+    v = [((part - part.mean()) ** 2).sum() / len(part) ** 2 for part in np.split(y, [23, 44])]
+    expected = {"a": v[0], "b": v[0] + v[1], "c": v[0] + v[2], "c - b": v[1] + v[2]}
+    for term, variance in expected.items():
+        assert found.loc[term, "se"] == pytest.approx(np.sqrt(variance), rel=1e-10)
+    assert (found["days"] == 87).all() and (found["lags"] == 0).all()
+
+
+def test_with_lags_the_standard_errors_are_newey_wests():
+    y = np.repeat(np.random.default_rng(36).normal(0.01, 0.1, 29), 3)  # streaks of 3 days
+    ic = ic_frame(y)
+    beta, cov = newey_west_by_hand(y, three_windows(ic.index), lags=3)
+    found = decay_regression(ic, THREE, lags=3).loc[7]
+    plain = decay_regression(ic, THREE, lags=0).loc[7]
+    for term, weights in COMBINE.items():
+        w = np.array(weights, dtype=float)
+        row = found.loc[term]
+        assert row["estimate"] == pytest.approx(w @ beta, rel=1e-10, abs=1e-15)
+        assert row["se"] == pytest.approx(np.sqrt(w @ cov @ w), rel=1e-10)
+        assert row["t"] == pytest.approx(row["estimate"] / row["se"], rel=1e-12)
+        assert row["p"] == pytest.approx(2 * norm.sf(abs(row["t"])), rel=1e-9)
+        assert row["se"] > 1.2 * plain.loc[term, "se"]  # the streaks widen it
+
+
+def test_days_without_an_ic_or_outside_the_windows_play_no_part_in_the_regression():
+    rng = np.random.default_rng(37)
+    days = pd.bdate_range("2023-12-18", "2024-05-17", name="date")
+    y = rng.normal(0.01, 0.1, len(days))
+    y[rng.random(len(days)) < 0.1] = np.nan
+    gappy = pd.DataFrame({7: y}, index=days).rename_axis(columns="alpha")
+    inside = (days >= "2024-01-01") & (days <= "2024-04-30")
+    kept = gappy[gappy[7].notna() & inside]
+    pd.testing.assert_frame_equal(decay_regression(gappy, THREE), decay_regression(kept, THREE))
+
+
+def test_too_few_days_or_equal_ics_in_a_window_leave_an_alpha_without_estimates():
+    ic = ic_frame(np.random.default_rng(38).normal(0.01, 0.1, 87))
+    ic[8] = ic[7].where((ic.index < "2024-02-02") | (ic.index > "2024-02-29"))  # 1 day left
+    ic[9] = ic[7].where(ic.index < "2024-03-01", 0.05)  # equal ICs in the third window
+    found = decay_regression(ic, THREE)
+    for alpha in (8, 9):
+        assert found.loc[alpha][STATS].isna().all().all()
+    assert found.loc[8, "days"].tolist() == [67] * 4 and found.loc[9, "days"].tolist() == [87] * 4
+    pd.testing.assert_frame_equal(found.loc[7], decay_regression(ic[[7]], THREE).loc[7])
+
+
+def test_the_decay_regressions_lags_follow_the_rule_unless_given():
+    rng = np.random.default_rng(39)
+    ic = panel(rng, 2, days=1044, start="2013-01-01")  # 2013 to 2016, in the default WINDOWS
+    ic.iloc[100:700, 1] = np.nan  # 1,044 days with an IC against 444
+    found = decay_regression(ic)
+    days = window_means(ic)["days"].groupby(level="alpha").sum().tolist()
+    assert found["days"].tolist() == [days[0]] * 4 + [days[1]] * 4
+    rule = [newey_west_lags(n) for n in days]
+    assert rule == [6, 5] and found["lags"].tolist() == [6] * 4 + [5] * 4
+    assert (decay_regression(ic, lags=2)["lags"] == 2).all()
+    with pytest.raises(ValueError, match="lags"):
+        decay_regression(ic, lags=-1)
+    with pytest.raises(ValueError, match="three windows"):
+        decay_regression(ic, {"first": ("2013-01-01", "2013-12-31")})
+
+
+def test_pooling_one_alpha_gives_its_own_regression():
+    # With one alpha, a day's sum across the alphas is that alpha's own contribution, so
+    # Driscoll and Kraay's standard error is Newey and West's.
+    ic = ic_frame(np.repeat(np.random.default_rng(40).normal(0.01, 0.1, 29), 3))
+    own = decay_regression(ic, THREE, lags=3).loc[7].loc[POOLED_TERMS]
+    pooled = pooled_decay(ic, THREE, lags=3)
+    assert list(pooled.columns) == DECAY_COLUMNS and list(pooled.index) == POOLED_TERMS
+    np.testing.assert_allclose(pooled[STATS], own[STATS], rtol=1e-9)
+    assert (pooled["days"] == 87).all() and (pooled["lags"] == 3).all()
+
+
+def test_copies_of_one_alpha_add_nothing_unless_taken_as_independent():
+    y = np.repeat(np.random.default_rng(41).normal(0.01, 0.1, 29), 3)
+    one = ic_frame(y)
+    copies = pd.concat([one] * 5, axis=1, ignore_index=True)
+    pd.testing.assert_frame_equal(pooled_decay(copies, THREE), pooled_decay(one, THREE), rtol=1e-9)
+    # Taken as independent, the five copies look like five times the data.
+    white = decay_regression(one, THREE, lags=0).loc[7].loc[POOLED_TERMS, "se"].to_numpy()
+    independent = pooled_decay(copies, THREE, independent=True)
+    np.testing.assert_allclose(independent["se"], white / np.sqrt(5), rtol=1e-9)
+    assert (independent["lags"] == 0).all()
+
+
+def test_a_balanced_pool_is_the_regression_of_the_average_alphas_ic():
+    ic = panel(np.random.default_rng(42), 4)
+    pooled = pooled_decay(ic, THREE, lags=2)
+    average = decay_regression(ic.mean(axis=1).to_frame(0), THREE, lags=2).loc[0]
+    np.testing.assert_allclose(pooled[STATS], average.loc[POOLED_TERMS, STATS], rtol=1e-9)
+    each = decay_regression(ic, THREE, lags=2)["estimate"].unstack("term")
+    np.testing.assert_allclose(pooled["estimate"], each[POOLED_TERMS].mean(), rtol=1e-9)
+
+
+def test_an_unbalanced_pool_matches_a_dummy_for_each_alpha():
+    rng = np.random.default_rng(43)
+    ic = panel(rng, 3)
+    ic = ic.mask(rng.random(ic.shape) < 0.15)
+    ic.iloc[40:46] = np.nan  # six days with no IC at all, left out
+    found = pooled_decay(ic, THREE, lags=2)
+    kept = ic[ic.notna().any(axis=1)]
+    day, alpha = np.nonzero(np.isfinite(kept.to_numpy()))
+    X = np.column_stack([np.eye(3)[alpha], three_windows(kept.index[day])[:, 1:]])
+    fit = OLS(kept.to_numpy()[day, alpha], X).fit(
+        cov_type="hac-groupsum", cov_kwds={"time": day, "maxlags": 2, "use_correction": False})
+    (b, c), cov = fit.params[-2:], fit.cov_params()[-2:, -2:]
+    np.testing.assert_allclose(found["estimate"], [b, c, c - b], rtol=1e-9)
+    se = np.sqrt([cov[0, 0], cov[1, 1], cov[0, 0] + cov[1, 1] - 2 * cov[0, 1]])
+    np.testing.assert_allclose(found["se"], se, rtol=1e-9)
+    assert (found["days"] == len(kept)).all()
+
+
+def test_the_pool_leaves_out_alphas_without_a_test_and_follows_the_rule():
+    rng = np.random.default_rng(44)
+    ic = panel(rng, 2, days=110, start="2023-12-18")  # 87 of the days in THREE
+    thin = ic.copy()
+    thin[3] = ic[1].where(ic.index >= "2024-02-01")  # no day in the first window
+    pooled = pooled_decay(ic, THREE)
+    pd.testing.assert_frame_equal(pooled_decay(thin, THREE), pooled)
+    assert newey_west_lags(87) == 3 and (pooled["days"] == 87).all() and (pooled["lags"] == 3).all()
+    empty = pooled_decay(thin[[3]], THREE)
+    assert empty[STATS].isna().all().all() and (empty["days"] == 0).all()
+    with pytest.raises(ValueError, match="lags"):
+        pooled_decay(ic, THREE, lags=-1)

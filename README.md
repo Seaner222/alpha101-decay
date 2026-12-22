@@ -4,7 +4,7 @@ Do WorldQuant's [101 Formulaic Alphas](https://arxiv.org/abs/1601.00991) still p
 
 The paper tested its alphas on 2010 to 2013 data and deducted no trading costs. This project rebuilds the formulas in Python and runs the same tests in three windows on the point-in-time S&P 500: the paper's own sample (2010 to 2013), the gap before publication (2014 to 2015), and everything since (2016 onward).
 
-**Status:** Phase 3, the test: the forward returns, the daily ICs and their t-statistics are built.
+**Status:** Phase 3, the test: the forward returns, the daily ICs, their t-statistics and the decay regression are built.
 
 ## Setup
 
@@ -50,7 +50,8 @@ src/alpha101/
     crosscheck.py  Phase 2: the alphas set against a public implementation
     edgar.py       Phase 2: SEC's records of every filer
     industry.py    Phase 2: each price file's SEC record and industry code
-    evaluate.py    Phase 3: the forward returns, the daily IC and its t-statistics, and the rest to come
+    evaluate.py    Phase 3: the forward returns, the daily IC, its t-statistics and the decay
+                   regression, and the rest to come
 tests/             pytest suite
 scripts/           one-off checks
 reference/         hand-checked tables, kept in git
@@ -132,3 +133,7 @@ Phase 3 sets each alpha against the return a trade on it earns. An alpha compute
 ## Significance
 
 `evaluate.window_tests` tests each alpha's mean IC in each window against zero. It regresses the window's daily ICs on a constant, whose estimate is their mean, with Newey and West's standard error (statsmodels' `cov_type="HAC"`), which allows for streaks: a persistent signal holds much the same positions for days, so its good and bad days cluster, and a plain standard error would make its t-statistic too large. The number of days apart whose ICs it links, the lags, follows Newey and West's rule of thumb (`evaluate.newey_west_lags`): 6, 5 and 8 in the three windows. `scripts/check_significance.py` computes the tests in a few seconds and writes `reports/significance.md`, so no table of them is stored. A t-statistic grows with the square root of the days, so the windows' counts of alphas with t > 3 cannot be compared as they stand: 2016-26 has 2.65 times the days of 2010-13.
+
+## Decay regression
+
+`evaluate.decay_regression` fits IC_t = a + b OOS_t + c POST_t + e_t to each alpha's daily ICs, with OOS = 1 in 2014-15 and POST = 1 in 2016-26, so that a is the 2010-13 mean IC and b and c are the changes from it to the later windows' means. It also gives c − b, the change from 2014-15 to 2016-26: 2014-15 is already out of sample, so c − b separates the effect of publication from the fall that any alpha picked for its 2010-13 results would show afterwards, as McLean and Pontiff do. Its standard errors are Newey and West's, with 9 lags by their rule of thumb. `evaluate.pooled_decay` fits the regression to all the alphas at once, each with its own a (alpha fixed effects), so that b and c are the average alpha's changes. Its standard errors are Driscoll and Kraay's: Newey and West's, applied to each day's sum across the alphas. On a given day the alphas' ICs rise and fall together, so treating every alpha-day as independent would overstate the t-statistics several times over. `scripts/check_decay.py` fits both in a few seconds and writes `reports/decay.md`, so no table of the regressions is stored.

@@ -4,15 +4,16 @@ The timing rule: an alpha computed after day t's close is traded at the next ope
 earns fwd(t), the return from day t+1's open to day t+2's. The paper's four delay-0 alphas
 follow the same rule.
 
-Built: the forward returns (task 3.1), the daily rank IC (task 3.2) and its Newey-West
-t-statistics (task 3.3). To build: the decay regression, the multiple-testing count, and the
-portfolio and cost model.
+Built: the forward returns (task 3.1), the daily rank IC (task 3.2), its Newey-West
+t-statistics (task 3.3) and the decay regression (task 3.4). To build: the multiple-testing
+count, and the portfolio and cost model.
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 from statsmodels.regression.linear_model import OLS
 
 from alpha101.config import WINDOWS
@@ -30,6 +31,13 @@ MISSING_COLUMNS = ["date", "file", "reason"]
 IC_COLUMNS = ["ic", "stocks"]
 WINDOW_COLUMNS = ["mean", "days"]
 TEST_COLUMNS = ["mean", "se", "t", "p", "days", "lags"]
+# The decay regression's terms: a, the mean IC in the first window; b and c, its changes to
+# the second window and to the third; and c - b, the change from the second to the third.
+DECAY_TERMS = ["a", "b", "c", "c - b"]
+POOLED_TERMS = DECAY_TERMS[1:]
+DECAY_COLUMNS = ["estimate", "se", "t", "p", "days", "lags"]
+# Each term as a combination of the regression's coefficients a, b and c.
+_COMBINE = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, -1, 1]], dtype=float)
 # A day's IC needs at least this many stocks with an alpha value and a forward return. Its
 # standard error from chance alone is about 1 / sqrt(stocks - 1), 0.1 at 100 stocks, as
 # much as the daily ICs' whole spread from day to day.
@@ -197,6 +205,148 @@ def window_tests(
                                        names=[ic.columns.name, "window"])
     tests = pd.DataFrame(rows, index=index, columns=TEST_COLUMNS)
     return tests.astype({"days": np.int64, "lags": np.int64})
+
+
+def decay_regression(
+    ic: pd.DataFrame, windows: dict[str, tuple[str, str]] = WINDOWS, lags: int | None = None
+) -> pd.DataFrame:
+    """Each column's decay regression, IC_t = a + b OOS_t + c POST_t + e_t.
+
+    OOS is 1 on the days of the second window and POST on those of the third, so a is the
+    mean daily IC in the first window, and b and c are the changes in the mean from the
+    first window to the second and to the third; c - b is the change from the second to the
+    third. The regression is fitted to the column's daily ICs over the days of the three
+    windows that have an IC, with Newey and West's standard errors as in window_tests: no
+    small-sample correction, and lags defaulting to newey_west_lags of those days. Days
+    without an IC are left out, so the days on either side count as neighbours. t is the
+    estimate over its standard error, and p its two-sided p-value in the normal
+    distribution.
+
+    ic holds daily ICs, the days as rows and the alphas as columns; windows maps three names
+    to their first and last days, in this order: the base, out of sample and after
+    publication. Returns four rows per column, a, b, c and c - b (DECAY_TERMS), indexed by
+    the column and the term, with the estimate, the standard error, t, p, the days with an
+    IC and the lags (DECAY_COLUMNS). A column with fewer than 2 days with an IC in some
+    window, or whose ICs are all equal within some window, gets neither estimates nor tests.
+    """
+    if lags is not None and lags < 0:
+        raise ValueError("lags must be 0 or more")
+    codes = _window_codes(ic.index, windows)
+    values = ic.to_numpy(dtype=float)
+    testable = _testable(values, codes)
+    rows = []
+    for k in range(ic.shape[1]):
+        has = (codes >= 0) & np.isfinite(values[:, k])
+        n = int(has.sum())
+        lag = newey_west_lags(n) if lags is None else lags
+        estimate = se = np.full(len(DECAY_TERMS), np.nan)
+        if testable[k]:
+            switches = np.column_stack([codes[has] == 1, codes[has] == 2])
+            X = np.column_stack([np.ones(n), switches.astype(float)])
+            fit = OLS(values[has, k], X).fit(cov_type="HAC", cov_kwds={"maxlags": lag})
+            estimate, se = _terms(_COMBINE, fit.params, fit.cov_params())
+        rows += [[e, s, n, lag] for e, s in zip(estimate, se)]
+    table = np.array(rows, dtype=float).reshape(-1, 4)
+    index = pd.MultiIndex.from_product([ic.columns, DECAY_TERMS],
+                                       names=[ic.columns.name, "term"])
+    return _decay_table(table[:, 0], table[:, 1], table[:, 2], table[:, 3], index)
+
+
+def pooled_decay(
+    ic: pd.DataFrame,
+    windows: dict[str, tuple[str, str]] = WINDOWS,
+    lags: int | None = None,
+    independent: bool = False,
+) -> pd.DataFrame:
+    """The decay regression pooled across the columns, each with its own a (alpha fixed
+    effects) and b and c shared, so that b and c are the average column's changes.
+
+    The fixed effects are removed by subtracting each column's mean from its ICs and from
+    its switches, over its days with an IC, which leaves b, c and their standard errors as
+    a dummy for each column would. The standard errors are Driscoll and Kraay's
+    (statsmodels' cov_type="hac-groupsum"): Newey and West's, applied to the sum of each
+    day's contributions across the columns, so that a day counts once however many columns
+    it holds, and columns that move together add little. No small-sample correction. lags
+    defaults to newey_west_lags of the days with an IC in some column; days without one
+    are left out, so the days on either side count as neighbours. independent=True treats
+    every column's day as independent of the others instead, with White's standard error
+    and no lags: no test should use it, it only shows how much that matters.
+
+    ic and windows as for decay_regression, whose columns without a test are left out.
+    Returns three rows, b, c and c - b (POOLED_TERMS), indexed by term, with DECAY_COLUMNS;
+    days counts the days with an IC in some column. With no column left, no estimates.
+    """
+    if lags is not None and lags < 0:
+        raise ValueError("lags must be 0 or more")
+    codes = _window_codes(ic.index, windows)
+    values = ic.to_numpy(dtype=float)
+    values = values[:, _testable(values, codes)][codes >= 0]
+    codes = codes[codes >= 0]
+    some = np.isfinite(values).any(axis=1)
+    values, codes = values[some], codes[some]
+    days = len(values)
+    lag = 0 if independent else newey_west_lags(days) if lags is None else lags
+    estimate = se = np.full(len(POOLED_TERMS), np.nan)
+    if values.shape[1]:
+        day, column = np.nonzero(np.isfinite(values))
+        counts = np.bincount(column)
+
+        def within(v: np.ndarray) -> np.ndarray:
+            """v less its column's mean."""
+            return v - (np.bincount(column, weights=v) / counts)[column]
+
+        switches = [within((codes[day] == k).astype(float)) for k in (1, 2)]
+        model = OLS(within(values[day, column]), np.column_stack(switches))
+        if independent:
+            fit = model.fit(cov_type="HC0")
+        else:
+            fit = model.fit(cov_type="hac-groupsum",
+                            cov_kwds={"time": day, "maxlags": lag, "use_correction": False})
+        estimate, se = _terms(_COMBINE[1:, 1:], fit.params, fit.cov_params())
+    index = pd.Index(POOLED_TERMS, name="term")
+    return _decay_table(estimate, se, days, lag, index)
+
+
+def _window_codes(days: pd.Index, windows: dict[str, tuple[str, str]]) -> np.ndarray:
+    """Each day's window for the decay regression: 0 for the base, 1 for out of sample and
+    2 for after publication, and -1 for a day in none."""
+    if len(windows) != 3:
+        raise ValueError(
+            "windows must name three windows: the base, out of sample and after publication"
+        )
+    label = window_of(days, windows).reindex(days)
+    codes = np.full(len(days), -1)
+    for k, name in enumerate(windows):
+        codes[(label == name).to_numpy()] = k
+    return codes
+
+
+def _testable(values: np.ndarray, codes: np.ndarray) -> np.ndarray:
+    """For each column of values, whether each of the three windows has ICs that are not all
+    equal, which takes at least 2 days with an IC: what the decay regression needs to test
+    the column."""
+    testable = np.ones(values.shape[1], dtype=bool)
+    for k in range(3):
+        inside = values[codes == k]
+        has = np.isfinite(inside)
+        high = np.max(np.where(has, inside, -np.inf), axis=0, initial=-np.inf)
+        low = np.min(np.where(has, inside, np.inf), axis=0, initial=np.inf)
+        testable &= high > low
+    return testable
+
+
+def _terms(combine: np.ndarray, params: np.ndarray, cov: np.ndarray):
+    """The estimates and standard errors of the combinations of the coefficients that are
+    the rows of combine."""
+    return combine @ params, np.sqrt(np.einsum("ij,jk,ik->i", combine, cov, combine))
+
+
+def _decay_table(estimate, se, days, lags, index: pd.Index) -> pd.DataFrame:
+    """The decay regression's table, with t and its two-sided p-value in the normal."""
+    t = np.asarray(estimate) / np.asarray(se)
+    table = pd.DataFrame({"estimate": estimate, "se": se, "t": t, "p": 2 * norm.sf(np.abs(t)),
+                          "days": days, "lags": lags}, index=index, columns=DECAY_COLUMNS)
+    return table.astype({"days": np.int64, "lags": np.int64})
 
 
 def _check_tables(universe: pd.DataFrame, **values: pd.DataFrame) -> None:
