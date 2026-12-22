@@ -1,6 +1,6 @@
 # Significance, checked on 22 December 2026
 
-Phase 3, task 3.3. Each alpha's mean IC in each window (`reports/ic.md`) is tested against zero: `evaluate.window_tests` regresses the window's daily ICs on a constant, whose estimate is their mean, with Newey and West's standard error (statsmodels' `cov_type="HAC"`), and the t-statistic is the mean over its standard error. A plain standard error assumes that each day's IC has nothing to do with the day before's. A persistent signal holds much the same positions for days, so its good and bad days come in streaks, which carry less information than as many separate days, and a plain standard error would make its t too large. Newey and West's adds the covariances of ICs up to a number of days apart, the lags, weighted down with the distance, so that streaks widen it. The lags follow Newey and West's rule of thumb, floor(4 (T/100)^(2/9)) for T days (`evaluate.newey_west_lags`). Days without an IC are left out, and the p-values, which task 3.5 uses, come from the normal distribution. `scripts/check_significance.py` reads `data/processed/ic.parquet` and writes this report in a few seconds, so no table of the tests is stored.
+Phase 3, tasks 3.3 and 3.5. Each alpha's mean IC in each window (`reports/ic.md`) is tested against zero: `evaluate.window_tests` regresses the window's daily ICs on a constant, whose estimate is their mean, with Newey and West's standard error (statsmodels' `cov_type="HAC"`), and the t-statistic is the mean over its standard error. A plain standard error assumes that each day's IC has nothing to do with the day before's. A persistent signal holds much the same positions for days, so its good and bad days come in streaks, which carry less information than as many separate days, and a plain standard error would make its t too large. Newey and West's adds the covariances of ICs up to a number of days apart, the lags, weighted down with the distance, so that streaks widen it. The lags follow Newey and West's rule of thumb, floor(4 (T/100)^(2/9)) for T days (`evaluate.newey_west_lags`). Days without an IC are left out, and the p-values come from the normal distribution. With 100 alphas tested in each window, a few clear any bar by luck: the sections on luck and on Benjamini and Hochberg's method ask how far the counts go beyond it. `scripts/check_significance.py` reads `data/processed/ic.parquet` and writes this report in about half a minute, most of it spent on luck's histories, so no table of the tests is stored.
 
 ## How much the correction matters
 
@@ -36,6 +36,42 @@ Alphas with t > 3, and in brackets any with t < −3:
 | 63, about a quarter | 7 | 2 (1) | 26 |
 
 No count moves by more than 2 from the rule's, so the counts do not turn on the lags. Longer lags would catch slower streaks, but each covariance they add is itself an estimate, so they add noise. With each alpha's 2010-13 ICs shuffled into a random order, which leaves no streaks at all, the standard error with 63 lags still ranges from 0.74 to 1.14 times the plain one across the alphas, from the 5th percentile to the 95th, against 0.94 to 1.05 with the rule's 6.
+
+## Luck
+
+[Harvey, Liu and Zhu](https://www.nber.org/papers/w20592) argue that, with hundreds of factors already tried, a new one should clear t > 3 rather than 2. If no alpha predicted anything, each t would be close to a draw from the normal distribution, and out of 100 independent draws about 0.13 would land above 3. The alphas are not independent, though: on a given day their ICs rise and fall together (`reports/decay.md`), so a lucky stretch of days lifts many of them at once, and luck's counts come in clusters. `evaluate.luck_t` keeps that. In each window it takes each alpha's mean out of its daily ICs, so that no alpha has any true IC, and draws 2,000 histories of the window's length from blocks of 20 consecutive days, each day keeping all the alphas' ICs together. Each history gets the t-statistics of the tables above, and the counts below are luck's. As a check, 1,000 more histories are drawn from single days and blocks of 63 days, the longer about a quarter.
+
+| Window | Alphas with t > 3 | Luck's average | Luck gives as many or more | With single days | With blocks of 63 days |
+|---|---:|---:|---:|---:|---:|
+| 2010-13 | 5 | 0.13 | 0.15% | 0.10% | 0.70% |
+| 2014-15 | 3 | 0.37 | 4.0% | 0.60% | 5.4% |
+| 2016-26 | 26 | 0.15 | 0 of 2,000 | 0 of 1,000 | 0 of 1,000 |
+
+The counts of 2010-13 and 2016-26 are beyond luck, which gives as many in fewer than 1 history in 100 with any of the blocks. 2014-15's 3 are borderline: luck gives as many in 4.0% of histories, 0.60% with single days and 5.4% with blocks of 63 days. In 2014-15, luck's t-statistics spread with a standard deviation of 1.05, against 1.00 with single days. Its ICs run in streaks that its 5 lags, with their falling weights, do not fully allow for: with 21 lags, its median alpha's standard error changes by +2.3%, against +1.0% and +0.2% in the other windows. Single days break the streaks up, so they give luck less room.
+
+Luck's average caps the expected number of false finds among the alphas above t = 3: at most 0.13 of 2010-13's 5 (3%), 0.37 of 2014-15's 3 (12%) and 0.15 of 2016-26's 26 (1%). Counting the alphas below t = −3 too, as |t| > 3, the share of histories with as many is 0.80% in 2010-13, 6.3% in 2014-15 and 0 of 2,000 in 2016-26. Luck puts at least one alpha above t = 3 in 9% to 14% of histories.
+
+| Window | Alphas with \|t\| > 2 | Luck's average | Luck's 95th percentile | Luck gives as many or more |
+|---|---:|---:|---:|---:|
+| 2010-13 | 17 | 4.7 | 15 | 3.9% |
+| 2014-15 | 12 | 5.8 | 21 | 15.0% |
+| 2016-26 | 51 | 4.6 | 14 | 0 of 2,000 |
+
+At the 5% level, |t| > 2, luck's average is 4.6 to 5.8 alphas, close to the 4.6 that 100 independent tests would give. But because the alphas move together, its 95th percentile is 14 to 21 alphas, against 8 for independent tests, so the 12 of 2014-15 are within luck at that level.
+
+In only 5% of histories does luck take even the best of the 100 alphas above 3.25 in 2010-13, 3.46 in 2014-15 or 3.21 in 2016-26. So an alpha above its window's bar is unlikely to be luck, even allowing for the 100 tries and for how the alphas move together. The alphas above these bars number 5 in 2010-13, 0 in 2014-15 and 22 in 2016-26. Bonferroni's bar for 100 independent tests at 5%, one-sided, is 3.29, and Harvey, Liu and Zhu's 3 sits a little below these.
+
+## Benjamini and Hochberg
+
+Bonferroni's and Holm's methods keep the chance of even one false find among the 100 tests at 5%. Bonferroni's accepts an alpha only if its |t| is above 3.48, and Holm's lowers that bar a little for each alpha it accepts. Benjamini and Hochberg's keeps the expected share of false finds among the alphas it accepts at 5% instead: it sorts the 100 two-sided p-values of the tables above and accepts the k smallest, k the largest rank whose p-value is at most k / 100 × 5% (`evaluate.multiple_testing`). Its guarantee is proven for independent tests and for some kinds of positive dependence; Benjamini and Yekutieli's holds under any dependence, at a stricter bar.
+
+| Window | Benjamini-Hochberg | Smallest \|t\| it accepts | Benjamini-Yekutieli | Holm |
+|---|---:|---:|---:|---:|
+| 2010-13 | 6 | 2.99 | 3 | 3 |
+| 2014-15 | 0 |  | 0 | 0 |
+| 2016-26 | 41 | 2.35 | 25 | 18 |
+
+Its bar falls as more alphas clear it: in 2016-26, where 26 alphas clear t = 3, it accepts 41, down to a |t| of 2.35. Among those it accepts, Alpha 101 in 2016-26 has a negative t, predicting returns in reverse.
 
 ## Each alpha's mean IC and t
 
@@ -146,6 +182,7 @@ With the rule's lags; a t beyond ±3 is in bold.
 
 ## Limits
 
-1. **Luck.** With 100 alphas tested in each window, a few clear any bar by chance. Task 3.5 counts them against Harvey, Liu and Zhu's hurdle and with Benjamini and Hochberg's method.
-2. **The windows' lengths**, as above: compare their mean ICs, not their counts.
-3. **2016-26 rests on fewer stocks** until January's download (`reports/ic.md`).
+1. **What beyond luck means.** Luck's histories assume that no alpha has any true IC, so a count beyond luck says that some of the alphas that clear the bar are real, not which ones or how many. Benjamini and Hochberg's method speaks to that, as the expected share of false finds among the alphas it accepts.
+2. **Luck's histories** are drawn from each window's own days, in blocks of 20, so they keep no streak longer than a block. Their shares carry the noise of 2,000 draws: 2014-15's 4.0% could be off by 0.9 points either way (two standard errors).
+3. **The windows' lengths**, as above: compare their mean ICs, not their counts.
+4. **2016-26 rests on fewer stocks** until January's download (`reports/ic.md`).

@@ -1,6 +1,6 @@
 # Decay regression, checked on 22 December 2026
 
-Phase 3, task 3.4: does an alpha's IC fall after 2013? The decay regression, IC_t = a + b OOS_t + c POST_t + e_t with OOS = 1 in 2014-15 and POST = 1 in 2016-26, is fitted to each alpha's daily ICs (`evaluate.decay_regression`). With only these two switches, its estimates are the window means of `reports/ic.md`: a is the 2010-13 mean IC, and b and c are the changes from it to the 2014-15 mean and to the 2016-26 mean. What the regression adds is a standard error for each change: Newey and West's, as in `reports/significance.md`, from one fit to all of an alpha's days, with 9 lags by their rule of thumb. The tables add c − b, the change from 2014-15 to 2016-26. 2014-15 is already out of sample, so c − b separates the effect of publication from the fall that an alpha picked for its 2010-13 results would show afterwards anyway, the comparison McLean and Pontiff make. `evaluate.pooled_decay` fits the regression to all the alphas at once, each with its own a (alpha fixed effects) and b and c shared, so that b and c are the average alpha's changes. `scripts/check_decay.py` writes this report in a few seconds, so no table of the regressions is stored.
+Phase 3, tasks 3.4 and 3.5: does an alpha's IC fall after 2013? The decay regression, IC_t = a + b OOS_t + c POST_t + e_t with OOS = 1 in 2014-15 and POST = 1 in 2016-26, is fitted to each alpha's daily ICs (`evaluate.decay_regression`). With only these two switches, its estimates are the window means of `reports/ic.md`: a is the 2010-13 mean IC, and b and c are the changes from it to the 2014-15 mean and to the 2016-26 mean. What the regression adds is a standard error for each change: Newey and West's, as in `reports/significance.md`, from one fit to all of an alpha's days, with 9 lags by their rule of thumb. The tables add c − b, the change from 2014-15 to 2016-26. 2014-15 is already out of sample, so c − b separates the effect of publication from the fall that an alpha picked for its 2010-13 results would show afterwards anyway, the comparison McLean and Pontiff make. `evaluate.pooled_decay` fits the regression to all the alphas at once, each with its own a (alpha fixed effects) and b and c shared, so that b and c are the average alpha's changes. `scripts/check_decay.py` writes this report in a few seconds, so no table of the regressions is stored.
 
 ## The average alpha
 
@@ -35,13 +35,13 @@ No t moves by more than 0.06 from the rule's: daily ICs barely depend on the day
 
 ## Each alpha
 
-| Change | Below 0 | t < −3 | t < −2 | t > 2 | t > 3 |
-|---|---:|---:|---:|---:|---:|
-| b, 2014-15 against 2010-13 | 45 | 0 | 1 | 2 | 0 |
-| c, 2016-26 against 2010-13 | 39 | 1 | 8 | 21 | 5 |
-| c − b, 2016-26 against 2014-15 | 34 | 0 | 7 | 3 | 1 |
+| Change | Below 0 | t < −3 | t < −2 | t > 2 | t > 3 | Benjamini-Hochberg at 5% |
+|---|---:|---:|---:|---:|---:|---:|
+| b, 2014-15 against 2010-13 | 45 | 0 | 1 | 2 | 0 | 0 |
+| c, 2016-26 against 2010-13 | 39 | 1 | 8 | 21 | 5 | 10 |
+| c − b, 2016-26 against 2014-15 | 34 | 0 | 7 | 3 | 1 | 0 |
 
-With 100 alphas tested, a few clear any bar by chance (task 3.5). Beyond t = ±3, c falls below −3 for Alpha 101 and rises above 3 for Alphas 17, 18, 49, 51 and 54; c − b rises above 3 for Alpha 92.
+Beyond t = ±3, c falls below −3 for Alpha 101 and rises above 3 for Alphas 17, 18, 49, 51 and 54; c − b rises above 3 for Alpha 92. With 100 alphas tested, a few clear any bar by chance. Benjamini and Hochberg's method keeps the expected share of false finds among the changes it accepts at 5% (`reports/significance.md`). It accepts c for Alphas 17, 18, 38, 41, 49, 51, 54, 57 and 86, which rose, and Alpha 101, which fell; no alpha's b or c − b passes.
 
 ## Groups of alphas
 
@@ -172,7 +172,7 @@ A t beyond ±3 is in bold.
 
 ## Limits
 
-1. **Luck.** Picking alphas for their results in one window makes them look worse in the next, and among 100 alphas a few clear any bar by chance; task 3.5 counts them against Harvey, Liu and Zhu's hurdle and with Benjamini and Hochberg's method.
+1. **Luck.** Picking alphas for their results in one window makes them look worse in the next, and among 100 alphas a few clear any bar by chance; Benjamini and Hochberg's method, above, allows for the second.
 2. **Few independent alphas.** The 100 alphas carry about as much information as 5 independent ones.
 3. **Long windows.** c is the average change over 2016-26; it does not show when, within those years, an IC changed.
 4. **2016-26 rests on fewer stocks** until January's download (`reports/ic.md`).

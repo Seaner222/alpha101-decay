@@ -1,4 +1,5 @@
-r"""Phase 3, task 3.4: fit the decay regression, per alpha and pooled, and write the report.
+r"""Phase 3, tasks 3.4 and 3.5: fit the decay regression, per alpha and pooled, and write the
+report.
 
 Run from the project root, once scripts/build_ic.py has saved the daily ICs:
     Windows:  .venv\Scripts\python scripts\check_decay.py
@@ -8,8 +9,9 @@ Fits IC_t = a + b OOS_t + c POST_t + e_t to each alpha's daily ICs in
 data/processed/ic.parquet (evaluate.decay_regression), and to all the alphas at once with a
 separate a for each (evaluate.pooled_decay), and writes reports/decay.md: the average
 alpha's changes, how much allowing for alphas that move together matters, how many alphas
-rose or fell, the pooled regression on groups of alphas, and every alpha's changes. Takes a
-few seconds. Sends no requests, and saves no table.
+rose or fell, also after Benjamini and Hochberg's correction for testing 100 of them
+(evaluate.multiple_testing), the pooled regression on groups of alphas, and every alpha's
+changes. Takes a few seconds. Sends no requests, and saves no table.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from alpha101.evaluate import (
     DECAY_TERMS,
     POOLED_TERMS,
     decay_regression,
+    multiple_testing,
     pooled_decay,
     window_means,
     window_tests,
@@ -36,7 +39,8 @@ from alpha101.evaluate import (
 from alpha101.universe import window_of
 
 REPORT = REPORTS_DIR / "decay.md"
-HURDLE = 3.0  # the t an alpha must clear: Harvey, Liu and Zhu's hurdle (task 3.5)
+HURDLE = 3.0  # the t an alpha must clear: Harvey, Liu and Zhu's hurdle
+RATE = 0.05  # the expected share of false finds that Benjamini and Hochberg's method keeps
 OTHER_LAGS = {21: "about a month", 63: "about a quarter"}  # the check's lags, in trading days
 # McLean and Pontiff (2016), across 97 published predictors: returns 26% lower out of sample
 # and 58% lower after publication.
@@ -68,6 +72,7 @@ def check(ic: pd.DataFrame, status: pd.Series) -> dict:
     per = decay_regression(ic)
     estimate = per["estimate"].unstack("term")[DECAY_TERMS]
     t = per["t"].unstack("term")[DECAY_TERMS]
+    p = per["p"].unstack("term")[DECAY_TERMS]
     tested = estimate.index[estimate["a"].notna()]
     pooled = pooled_decay(ic)
     lags = {"plain": pooled_decay(ic, lags=0), "rule": pooled}
@@ -95,6 +100,7 @@ def check(ic: pd.DataFrame, status: pd.Series) -> dict:
         "per": per,
         "estimate": estimate,
         "t": t,
+        "found": {term: multiple_testing(p[term], RATE) for term in POOLED_TERMS},
         "pooled": pooled,
         "lags": lags,
         "independent": pooled_decay(ic, independent=True),
@@ -170,7 +176,7 @@ def write_report(figures: dict) -> str:
     lines = [
         f"# Decay regression, checked on {long_date(date.today())}",
         "",
-        "Phase 3, task 3.4: does an alpha's IC fall after 2013? The decay regression,"
+        "Phase 3, tasks 3.4 and 3.5: does an alpha's IC fall after 2013? The decay regression,"
         f" IC_t = a + b OOS_t + c POST_t + e_t with OOS = 1 in {middle} and POST = 1 in {end},"
         " is fitted to each alpha's daily ICs (`evaluate.decay_regression`). With only these"
         f" two switches, its estimates are the window means of `reports/ic.md`: a is the {start}"
@@ -257,13 +263,16 @@ def write_report(figures: dict) -> str:
         "",
         "## Each alpha",
         "",
-        f"| Change | Below 0 | t < −{hurdle} | t < −2 | t > 2 | t > {hurdle} |",
-        "|---|---:|---:|---:|---:|---:|",
+        f"| Change | Below 0 | t < −{hurdle} | t < −2 | t > 2 | t > {hurdle} |"
+        f" Benjamini-Hochberg at {RATE:.0%} |",
+        "|---|---:|---:|---:|---:|---:|---:|",
     ]
+    found = figures["found"]
     for term in POOLED_TERMS:
         e, s = estimate[term].dropna(), t[term].dropna()
         lines.append(f"| {changes[term]} | {(e < 0).sum()} | {(s < -HURDLE).sum()} |"
-                     f" {(s < -2).sum()} | {(s > 2).sum()} | {(s > HURDLE).sum()} |")
+                     f" {(s < -2).sum()} | {(s > 2).sum()} | {(s > HURDLE).sum()} |"
+                     f" {found[term].sum()} |")
     beyond = []
     for term in POOLED_TERMS:
         low = list(t.index[t[term] < -HURDLE])
@@ -272,11 +281,25 @@ def write_report(figures: dict) -> str:
             [f"rises above {hurdle} for {alphas_text(high)}"] if high else [])
         if parts:
             beyond.append(f"{term_text(term)} {in_words(parts)}")
+    accepted = []
+    for term in POOLED_TERMS:
+        passed = estimate.index[found[term].to_numpy()]
+        up = [a for a in passed if estimate.loc[a, term] > 0]
+        down = [a for a in passed if estimate.loc[a, term] < 0]
+        parts = ([f"{alphas_text(up)}, which rose"] if up else []) + (
+            [f"{alphas_text(down)}, which fell"] if down else [])
+        if parts:
+            accepted.append(f"{term_text(term)} for {', and '.join(parts)}")
+    quiet = [term_text(term) for term in POOLED_TERMS if not found[term].any()]
     lines += [
         "",
-        f"With {alphas} alphas tested, a few clear any bar by chance (task 3.5). "
-        + (f"Beyond t = ±{hurdle}, {'; '.join(beyond)}." if beyond else
-           f"No change clears t = ±{hurdle}."),
+        (f"Beyond t = ±{hurdle}, {'; '.join(beyond)}." if beyond else
+         f"No change clears t = ±{hurdle}.")
+        + f" With {alphas} alphas tested, a few clear any bar by chance. Benjamini and"
+        f" Hochberg's method keeps the expected share of false finds among the changes it"
+        f" accepts at {RATE:.0%} (`reports/significance.md`). "
+        + (f"It accepts {'; '.join(accepted)}" if accepted else "It accepts no change")
+        + (f"; no alpha's {' or '.join(quiet)} passes." if accepted and quiet else "."),
         "",
         "## Groups of alphas",
         "",
@@ -344,8 +367,8 @@ def write_report(figures: dict) -> str:
         "## Limits",
         "",
         "1. **Luck.** Picking alphas for their results in one window makes them look worse in"
-        f" the next, and among {alphas} alphas a few clear any bar by chance; task 3.5 counts"
-        " them against Harvey, Liu and Zhu's hurdle and with Benjamini and Hochberg's method.",
+        f" the next, and among {alphas} alphas a few clear any bar by chance; Benjamini and"
+        " Hochberg's method, above, allows for the second.",
         f"2. **Few independent alphas.** The {alphas} alphas carry about as much information"
         f" as {min(worths):.0f} independent ones.",
         f"3. **Long windows.** c is the average change over {end}; it does not show when, within"

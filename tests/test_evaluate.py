@@ -1,5 +1,6 @@
-"""Phase 3, tasks 3.1 to 3.4: the forward returns, the daily IC, its Newey-West tests and
-the decay regression. Every test runs offline on small made-up tables."""
+"""Phase 3, tasks 3.1 to 3.5: the forward returns, the daily IC, its Newey-West tests, the
+decay regression and what luck gives across many tests. Every test runs offline on small
+made-up tables."""
 
 import warnings
 
@@ -10,6 +11,7 @@ from scipy.stats import norm, spearmanr
 from statsmodels.regression.linear_model import OLS
 from statsmodels.stats.sandwich_covariance import S_hac_simple
 
+from alpha101 import evaluate
 from alpha101.evaluate import (
     DECAY_COLUMNS,
     DECAY_TERMS,
@@ -23,8 +25,11 @@ from alpha101.evaluate import (
     daily_ic,
     decay_regression,
     forward_returns,
+    luck_t,
     missing_forward_returns,
+    multiple_testing,
     newey_west_lags,
+    newey_west_t,
     pooled_decay,
     same_close_returns,
     window_means,
@@ -587,3 +592,130 @@ def test_the_pool_leaves_out_alphas_without_a_test_and_follows_the_rule():
     assert empty[STATS].isna().all().all() and (empty["days"] == 0).all()
     with pytest.raises(ValueError, match="lags"):
         pooled_decay(ic, THREE, lags=-1)
+
+
+# Task 3.5: what luck gives across many tests.
+
+
+def test_newey_west_t_gives_window_tests_t_for_many_columns_at_once():
+    rng = np.random.default_rng(45)
+    values = rng.normal(0.01, 0.1, (120, 6))
+    values[rng.random(values.shape) < 0.1] = np.nan
+    values[np.arange(120) % 6 != 0, 3] = np.nan  # about 20 values: fewer lags than the rest
+    values[:, 4] = 0.02  # all equal: no t
+    values[1:, 5] = np.nan  # one value: no t
+    days = pd.bdate_range("2024-01-01", periods=120, name="date")
+    ic = pd.DataFrame(values, index=days, columns=range(1, 7)).rename_axis(columns="alpha")
+    before = values.copy()
+    for lags in (0, 3):
+        expected = window_tests(ic, ALL, lags=lags)["t"].to_numpy()
+        np.testing.assert_allclose(newey_west_t(values, lags), expected, rtol=1e-12)
+    rule = window_tests(ic, ALL)  # each column's own lags
+    assert rule["lags"].iloc[3] < rule["lags"].max() - 1
+    found = newey_west_t(values, rule["lags"].to_numpy())
+    np.testing.assert_allclose(found, rule["t"].to_numpy(), rtol=1e-12)
+    np.testing.assert_array_equal(values, before)
+    with pytest.raises(ValueError, match="lags"):
+        newey_west_t(values, -1)
+
+
+def test_luck_keeps_each_days_alphas_together():
+    ic = panel(np.random.default_rng(46), 2)
+    ic[3] = ic[1]
+    luck = luck_t(ic, THREE, resamples=50, block=5)
+    assert luck.index.names == ["window", "resample"] and list(luck.columns) == [1, 2, 3]
+    assert list(luck.index) == [(window, r) for window in THREE for r in range(50)]
+    np.testing.assert_array_equal(luck[3].to_numpy(), luck[1].to_numpy())
+    assert not np.allclose(luck[1], luck[2])
+
+
+def test_luck_takes_each_alphas_mean_out():
+    y = 0.05 + np.random.default_rng(47).normal(0, 0.1, 300)
+    ic = ic_frame(y)
+    assert window_tests(ic, ALL)["t"].iloc[0] > 5
+    luck = luck_t(ic, ALL, resamples=400, block=5)[7]
+    assert abs(luck.mean()) < 0.2 and 0.8 < luck.std() < 1.2
+
+
+def test_blocks_keep_streaks_and_single_days_break_them_up():
+    # Each day's IC is mostly the day before's: streaks far longer than the lags allow for.
+    rng = np.random.default_rng(51)
+    y = np.zeros(300)
+    for day in range(1, 300):
+        y[day] = 0.95 * y[day - 1] + rng.normal(0, 0.01)
+    ic = ic_frame(y)
+    single = luck_t(ic, ALL, resamples=300, block=1)[7]
+    blocks = luck_t(ic, ALL, resamples=300, block=50)[7]
+    assert 0.8 < single.std() < 1.25 and blocks.std() > 1.6
+
+
+def test_luck_gives_each_alpha_the_rules_lags_for_its_days(monkeypatch):
+    seen = []
+
+    def spy(values, lags):
+        seen.append((len(values), np.isfinite(values).sum(axis=0), np.asarray(lags)))
+        return newey_west_t(values, lags)
+
+    monkeypatch.setattr(evaluate, "newey_west_t", spy)
+    ic = panel(np.random.default_rng(52), 2)
+    ic.iloc[np.arange(87) % 4 != 0, 1] = np.nan  # 22 of 87 days: fewer lags
+    luck_t(ic, ALL, resamples=5, block=20)  # 87 days need 5 blocks, cut to 87
+    assert len(seen) == 5
+    for rows, counts, lags in seen:
+        assert rows == 87 and counts[0] == 87
+        assert list(lags) == [newey_west_lags(n) for n in counts] and lags[1] < lags[0]
+
+
+def test_blocks_as_long_as_the_window_only_rotate_it():
+    # A rotation keeps the mean, which is 0 once taken out, so every t is 0.
+    luck = luck_t(panel(np.random.default_rng(48), 3), THREE, resamples=20, block=200)
+    assert np.abs(luck.to_numpy()).max() < 1e-9
+
+
+def test_luck_leaves_out_days_without_any_ic_and_windows_too_short():
+    ic = panel(np.random.default_rng(49), 2)
+    ic.iloc[5, 0] = np.nan  # one alpha's gap: the day stays
+    gappy = ic.copy()
+    gappy.iloc[[30, 31, 60]] = np.nan  # days without any IC: left out
+    luck = luck_t(gappy, THREE, resamples=30)
+    pd.testing.assert_frame_equal(luck, luck_t(gappy.drop(gappy.index[[30, 31, 60]]), THREE,
+                                               resamples=30))
+    assert luck.notna().all().all()
+    short = {"one day": ("2024-01-01", "2024-01-01"), "rest": ("2024-01-02", "2024-04-30")}
+    luck = luck_t(ic, short, resamples=5)
+    assert luck.loc["one day"].isna().all().all() and luck.loc["rest"].notna().all().all()
+
+
+def test_luck_follows_its_seed():
+    ic = panel(np.random.default_rng(50), 2)
+    first = luck_t(ic, THREE, resamples=10, seed=1)
+    pd.testing.assert_frame_equal(first, luck_t(ic, THREE, resamples=10, seed=1))
+    assert not first.equals(luck_t(ic, THREE, resamples=10, seed=2))
+    for bad in ({"resamples": 0}, {"block": 0}):
+        with pytest.raises(ValueError, match="1 or more"):
+            luck_t(ic, THREE, **bad)
+
+
+def test_benjamini_hochberg_passes_up_to_the_last_p_value_under_its_bar():
+    # Sorted, the p-values meet bars of k / 5 x 5%: 0.001 <= 0.01 passes and 0.035 > 0.02
+    # fails, but 0.037 <= 0.04 passes, so the four smallest pass; 0.5 > 0.05.
+    p = pd.Series([0.5, 0.036, 0.001, 0.037, 0.035], index=list("vwxyz"))
+    found = multiple_testing(p)
+    assert found.tolist() == [False, True, True, True, True] and list(found.index) == list("vwxyz")
+    # Holm's bars, 5% / (6 - k), stop at the first p-value above its bar: 0.035 > 0.0125.
+    # Benjamini and Yekutieli's are Benjamini and Hochberg's over 1 + 1/2 + ... + 1/5.
+    for method in ("holm", "fdr_by"):
+        assert multiple_testing(p, method=method).tolist() == [False, False, True, False, False]
+    # At 1% the bars are k / 5 x 1%, and only 0.001 <= 0.002 meets one.
+    assert multiple_testing(p, rate=0.01).tolist() == [False, False, True, False, False]
+
+
+def test_missing_p_values_are_neither_tests_nor_passes():
+    # Counted as tests, the two gaps would lower the bars to k / 7 x 5% and pass only 0.001.
+    p = pd.Series([0.5, 0.036, np.nan, 0.001, 0.037, 0.035, np.nan])
+    assert multiple_testing(p).tolist() == [False, True, False, True, True, True, False]
+    assert not multiple_testing(pd.Series([np.nan, np.nan])).any()
+    with pytest.raises(ValueError, match="method"):
+        multiple_testing(p, method="bonferroni")
+    with pytest.raises(ValueError, match="rate"):
+        multiple_testing(p, rate=0)

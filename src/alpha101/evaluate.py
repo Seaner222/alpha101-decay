@@ -5,8 +5,8 @@ earns fwd(t), the return from day t+1's open to day t+2's. The paper's four dela
 follow the same rule.
 
 Built: the forward returns (task 3.1), the daily rank IC (task 3.2), its Newey-West
-t-statistics (task 3.3) and the decay regression (task 3.4). To build: the multiple-testing
-count, and the portfolio and cost model.
+t-statistics (task 3.3), the decay regression (task 3.4), and what luck gives across many
+tests (task 3.5). To build: the portfolio and cost model.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 from statsmodels.regression.linear_model import OLS
+from statsmodels.stats.multitest import multipletests
 
 from alpha101.config import WINDOWS
 from alpha101.universe import window_of
@@ -38,6 +39,14 @@ POOLED_TERMS = DECAY_TERMS[1:]
 DECAY_COLUMNS = ["estimate", "se", "t", "p", "days", "lags"]
 # Each term as a combination of the regression's coefficients a, b and c.
 _COMBINE = np.array([[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, -1, 1]], dtype=float)
+# The corrections multiple_testing makes, by statsmodels' names, and what each bounds.
+MULTIPLE_TESTING = {
+    "fdr_bh": "Benjamini and Hochberg's: the expected share of false finds among the tests"
+    " that pass, if the tests are independent or positively related",
+    "fdr_by": "Benjamini and Yekutieli's: the same share under any dependence, at a stricter"
+    " bar",
+    "holm": "Holm's: the chance of even one false find",
+}
 # A day's IC needs at least this many stocks with an alpha value and a forward return. Its
 # standard error from chance alone is about 1 / sqrt(stocks - 1), 0.1 at 100 stocks, as
 # much as the daily ICs' whole spread from day to day.
@@ -205,6 +214,113 @@ def window_tests(
                                        names=[ic.columns.name, "window"])
     tests = pd.DataFrame(rows, index=index, columns=TEST_COLUMNS)
     return tests.astype({"days": np.int64, "lags": np.int64})
+
+
+def newey_west_t(values: np.ndarray, lags) -> np.ndarray:
+    """Each column's mean over its Newey-West standard error, as window_tests computes them,
+    for many columns at once.
+
+    values holds one series per column, in order; a column's missing values are left out,
+    so the values on either side count as neighbours. lags is one number for all the
+    columns or one per column. The standard error adds the covariances of values up to lags
+    apart, the k-th weighted 1 - k / (lags + 1), and makes no small-sample correction. A
+    column whose values are all equal, or that has fewer than 2, gets no t.
+    """
+    values = np.array(values, dtype=float)  # a copy: the packing below changes it
+    if values.ndim != 2:
+        raise ValueError("values must hold one series per column")
+    lags = np.broadcast_to(np.asarray(lags), values.shape[1:])
+    if (lags < 0).any():
+        raise ValueError("lags must be 0 or more")
+    finite = np.isfinite(values)
+    gaps = ~finite.all(axis=0)
+    if gaps.any():
+        # Move each such column's values to its top, in order, and its gaps below them.
+        order = np.argsort(~finite[:, gaps], axis=0, kind="stable")
+        values[:, gaps] = np.take_along_axis(values[:, gaps], order, axis=0)
+        finite[:, gaps] = np.take_along_axis(finite[:, gaps], order, axis=0)
+    n = finite.sum(axis=0)
+    mean = np.where(finite, values, 0.0).sum(axis=0) / np.maximum(n, 1)
+    e = np.where(finite, values - mean, 0.0)
+    variance = (e * e).sum(axis=0)
+    for k in range(1, int(lags.max(initial=0)) + 1):
+        weight = np.clip(1 - k / (lags + 1), 0, None)
+        variance += 2 * weight * (e[k:] * e[:-k]).sum(axis=0)
+    high = np.max(np.where(finite, values, -np.inf), axis=0, initial=-np.inf)
+    low = np.min(np.where(finite, values, np.inf), axis=0, initial=np.inf)
+    testable = high > low
+    t = np.full(values.shape[1], np.nan)
+    t[testable] = mean[testable] * n[testable] / np.sqrt(variance[testable])
+    return t
+
+
+def luck_t(
+    ic: pd.DataFrame,
+    windows: dict[str, tuple[str, str]] = WINDOWS,
+    resamples: int = 2000,
+    block: int = 20,
+    seed: int = 0,
+) -> pd.DataFrame:
+    """The t-statistics that luck alone gives each column's mean IC in each window.
+
+    In each window, each column's mean is taken out of its daily ICs, so that no column has
+    any true IC. A history as long as the window is then drawn from the window's days with
+    an IC in some column, in blocks of block consecutive days that start at random and wrap
+    from the window's last day to its first. Each day keeps all the columns' ICs together,
+    so the history keeps how the columns move together, and the blocks keep how a day's IC
+    follows the days before it. Each history's t-statistics are window_tests', from
+    newey_west_t with newey_west_lags of each column's days in the history; resamples
+    histories are drawn for each window, and seed fixes the draws.
+
+    ic holds daily ICs, the days as rows and the alphas as columns; windows maps a name to
+    its first and last day. Returns one row per window and history, indexed by both
+    ("window", "resample"), with ic's columns. A window with fewer than 2 days gets no t.
+    """
+    if resamples < 1 or block < 1:
+        raise ValueError("resamples and block must be 1 or more")
+    rng = np.random.default_rng(seed)
+    label = window_of(ic.index, windows).reindex(ic.index)
+    values = ic.to_numpy(dtype=float)
+    found = np.full((len(windows), resamples, ic.shape[1]), np.nan)
+    for w, name in enumerate(windows):
+        inside = values[(label == name).to_numpy()]
+        has = np.isfinite(inside)
+        inside, has = inside[has.any(axis=1)], has[has.any(axis=1)]
+        days = len(inside)
+        if days < 2:
+            continue
+        centred = inside - np.where(has, inside, 0.0).sum(axis=0) / np.maximum(has.sum(axis=0), 1)
+        blocks = -(-days // block)
+        for r in range(resamples):
+            starts = rng.integers(0, days, blocks)
+            rows = ((starts[:, None] + np.arange(block)) % days).ravel()[:days]
+            history = centred[rows]
+            lags = [newey_west_lags(n) for n in np.isfinite(history).sum(axis=0)]
+            found[w, r] = newey_west_t(history, lags)
+    index = pd.MultiIndex.from_product([list(windows), range(resamples)],
+                                       names=["window", "resample"])
+    return pd.DataFrame(found.reshape(-1, ic.shape[1]), index=index, columns=ic.columns)
+
+
+def multiple_testing(p: pd.Series, rate: float = 0.05, method: str = "fdr_bh") -> pd.Series:
+    """Which tests pass a correction for running many of them at once.
+
+    p holds the tests' p-values; method is one of MULTIPLE_TESTING, and rate is the bound it
+    keeps. Benjamini and Hochberg's, the default, sorts the p-values and passes the k
+    smallest, k the largest rank whose p-value is at most k / m x rate for m tests. Missing
+    p-values are neither tests nor passes. Returns True or False for each of p's tests, in
+    its order. Wraps statsmodels' multipletests.
+    """
+    if method not in MULTIPLE_TESTING:
+        raise ValueError(f"method must be one of {', '.join(MULTIPLE_TESTING)}")
+    if not 0 < rate < 1:
+        raise ValueError("rate must be between 0 and 1")
+    p = pd.Series(p, dtype=float)
+    passes = pd.Series(False, index=p.index, name="passes")
+    tested = p.notna().to_numpy()
+    if tested.any():
+        passes[tested] = multipletests(p[tested].to_numpy(), alpha=rate, method=method)[0]
+    return passes
 
 
 def decay_regression(
