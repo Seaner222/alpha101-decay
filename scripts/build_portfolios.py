@@ -191,6 +191,7 @@ def compute(tables: dict[str, pd.DataFrame], paths: list[Path]) -> dict:
         "gross": gross,
         "traded": traded,
         "costs": costs,
+        "half": half,
         "summary": summary,
         "wobble": float(wobble.median().max()),
         "fits": (float(fits.median()), float(fits.min()), int(fits.idxmin())),
@@ -340,12 +341,18 @@ def write_report(figures: dict, seconds: float) -> str:
     for cost in COSTS_BPS:
         earners = [(a, n) for n in names for a in summary[n]["earners"][cost]]
         if cost > 0 and 0 < len(earners) <= LISTED:
-            lines += [
-                "",
-                f"At {cost:g} bps, only "
-                + in_words([f"Alpha {a} in {n}" for a, n in earners])
-                + f" {'earns' if len(earners) == 1 else 'earn'} anything.",
-            ]
+            one = len(earners) == 1
+            text = (f"At {cost:g} bps, only {in_words([f'Alpha {a} in {n}' for a, n in earners])}"
+                    f" {'earns' if one else 'earn'} anything.")
+            ends = [(costs.loc[e, "breakeven"] - figures["half"].loc[e],
+                     costs.loc[e, "breakeven"] + figures["half"].loc[e]) for e in earners]
+            if all(low < cost for low, _ in ends):
+                sure = (f"its {INTERVAL:.0%} interval runs from {bps(ends[0][0])} to"
+                        f" {bps(ends[0][1])} bps" if one else
+                        f"each one's {INTERVAL:.0%} interval reaches below {cost:g} bps")
+                text += (f" Even {'that is' if one else 'those are'} not certain: {sure}, and the"
+                         f" highest of {count} break-even costs is partly luck.")
+            lines += ["", text]
             break
     lines += [
         "",

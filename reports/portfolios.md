@@ -24,7 +24,7 @@ The gross return, the fraction traded and the break-even cost are medians across
 
 The median alpha trades 0.70 of its book a day, so even at 2 bps its trades cost 1.4 bps a day, more than it earns in any window.
 
-At 5 bps, only Alpha 32 in 2016-26 earns anything.
+At 5 bps, only Alpha 32 in 2016-26 earns anything. Even that is not certain: its 95% interval runs from +2.07 to +9.34 bps, and the highest of 100 break-even costs is partly luck.
 
 The books trade about as fast as the paper's. One over the fraction traded, which the paper calls the average holding period, runs from 0.74 to 4.53 days, against the paper's 0.6 to 6.4 days.
 
