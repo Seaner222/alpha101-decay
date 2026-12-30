@@ -5,8 +5,8 @@ earns fwd(t), the return from day t+1's open to day t+2's. The paper's four dela
 follow the same rule.
 
 Built: the forward returns (task 3.1), the daily rank IC (task 3.2), its Newey-West
-t-statistics (task 3.3), the decay regression (task 3.4), and what luck gives across many
-tests (task 3.5). To build: the portfolio and cost model.
+t-statistics (task 3.3), the decay regression (task 3.4), what luck gives across many tests
+(task 3.5), and the rank portfolios with their trading costs (task 3.6).
 """
 
 from __future__ import annotations
@@ -47,6 +47,11 @@ MULTIPLE_TESTING = {
     " bar",
     "holm": "Holm's: the chance of even one false find",
 }
+PORTFOLIO_COLUMNS = ["gross", "traded"]
+# The one-way trading costs window_costs takes off the returns unless told otherwise, in
+# basis points (hundredths of a percent) of the money traded.
+COSTS_BPS = (0, 2, 5, 10)
+BASIS_POINTS = 10_000  # in 1, that is 100%
 # A day's IC needs at least this many stocks with an alpha value and a forward return. Its
 # standard error from chance alone is about 1 / sqrt(stocks - 1), 0.1 at 100 stocks, as
 # much as the daily ICs' whole spread from day to day.
@@ -421,6 +426,101 @@ def pooled_decay(
         estimate, se = _terms(_COMBINE[1:, 1:], fit.params, fit.cov_params())
     index = pd.Index(POOLED_TERMS, name="term")
     return _decay_table(estimate, se, days, lag, index)
+
+
+def rank_weights(alpha: pd.DataFrame, universe: pd.DataFrame) -> pd.DataFrame:
+    """Each day's portfolio of an alpha: each file's weight, as a share of the book.
+
+    Each day, the stocks of the universe with a finite alpha value are ranked by it, tied
+    values sharing their average rank. A stock's weight is its rank less the middle rank,
+    over the sum of those distances' absolute values: long above the middle and short below
+    it, the more the further, with the absolute weights adding up to 1, half of them long
+    and half short. In the paper's operators, scale(rank(alpha) - 1/2). Every other file has
+    a weight of 0, and so has every file on a day whose values all tie, or that has fewer
+    than two: the book is empty. A day needs no minimum of stocks, unlike the IC.
+
+    alpha and universe have the same days as rows and files as columns, as for daily_ic.
+    Only day t's values and universe decide day t's weights, so they are known at its close.
+    """
+    _check_tables(universe, alpha=alpha)
+    ok = universe.to_numpy() & np.isfinite(alpha.to_numpy())
+    middle = (ok.sum(axis=1, keepdims=True) + 1) / 2  # the mean of n average ranks
+    distance = np.where(ok, alpha.where(ok).rank(axis=1).to_numpy() - middle, 0.0)
+    # Ranks are whole or half numbers, so the sum is exact, and 0 only when all tie.
+    total = np.abs(distance).sum(axis=1, keepdims=True)
+    weights = np.divide(distance, total, out=np.zeros_like(distance), where=total > 0)
+    return pd.DataFrame(weights, index=alpha.index, columns=alpha.columns)
+
+
+def portfolio_returns(weights: pd.DataFrame, fwd: pd.DataFrame) -> pd.DataFrame:
+    """What a portfolio earns each day before costs, and how much of itself it trades.
+
+    weights holds each day's weights, as rank_weights gives them, and fwd the return each
+    day's position earns, as forward_returns gives it, with the same days and files. Day t's
+    book is bought at day t+1's open and held to day t+2's, so its gross return is the sum
+    of its weights times fwd(t). A stock held without a forward return (its shares stopped
+    trading, or an open is missing) earns 0: leaving it out would use opens that day t's
+    close cannot know. The traded fraction is the sum of |w(t) - w(t-1)| over the files,
+    everything bought and sold to turn day t-1's book into day t's: 0 for an unchanged book,
+    2 for one turned into its opposite. The weights are compared as they were set, without
+    the drift from the day's returns.
+
+    Returns one row per day with both (PORTFOLIO_COLUMNS). The gross return is missing on a
+    day without any forward return, such as the last two, and the traded fraction on the
+    first day, which has no book before it.
+    """
+    if not (fwd.index.equals(weights.index) and fwd.columns.equals(weights.columns)):
+        raise ValueError("weights and fwd must have the same days and files")
+    if not (weights.index.is_monotonic_increasing and weights.index.is_unique):
+        raise ValueError("the days must be in order, each once")
+    w, returns = weights.to_numpy(dtype=float), fwd.to_numpy(dtype=float)
+    if not np.isfinite(w).all():
+        raise ValueError("every weight must be a finite number, 0 for a file not held")
+    earned = np.isfinite(returns)
+    gross = (w * np.where(earned, returns, 0.0)).sum(axis=1)
+    gross[~earned.any(axis=1)] = np.nan
+    traded = np.full(len(w), np.nan)
+    traded[1:] = np.abs(np.diff(w, axis=0)).sum(axis=1)
+    return pd.DataFrame({"gross": gross, "traded": traded}, index=weights.index,
+                        columns=PORTFOLIO_COLUMNS)
+
+
+def window_costs(
+    gross: pd.DataFrame,
+    traded: pd.DataFrame,
+    windows: dict[str, tuple[str, str]] = WINDOWS,
+    costs: tuple[float, ...] = COSTS_BPS,
+) -> pd.DataFrame:
+    """What each column's portfolio keeps in each window after paying to trade.
+
+    A cost of c on each dollar bought or sold takes c times the day's traded fraction from
+    its gross return, so over a window the mean net return is the mean gross return less c
+    times the mean traded fraction. The break-even cost, which leaves a mean of 0, is
+    therefore the mean gross return over the mean traded fraction: it is negative if the
+    portfolio loses before any cost, and missing if it never trades. Both means are over the
+    window's days that have both a gross return and a traded fraction.
+
+    gross and traded hold daily values from portfolio_returns, the days as rows and the
+    portfolios as columns; windows maps a name to its first and last day; costs are one-way,
+    in basis points of the money traded. Returns one row per column and window, indexed by
+    both in their order: "gross" and "traded", the means a day; "breakeven", in basis
+    points; "net 2" for a cost of 2, and so on for each cost, the mean net return a day; and
+    "days", the days behind the means. Returns are fractions, so 0.0001 is one basis point.
+    """
+    if not (traded.index.equals(gross.index) and traded.columns.equals(gross.columns)):
+        raise ValueError("gross and traded must have the same days and columns")
+    if any(cost < 0 for cost in costs):
+        raise ValueError("costs must be 0 or more")
+    both = gross.notna() & traded.notna()
+    earned = window_means(gross.where(both), windows)
+    table = pd.DataFrame({"gross": earned["mean"],
+                          "traded": window_means(traded.where(both), windows)["mean"]})
+    breakeven = BASIS_POINTS * table["gross"] / table["traded"]
+    table["breakeven"] = breakeven.where(table["traded"] > 0)
+    for cost in costs:
+        table[f"net {cost:g}"] = table["gross"] - cost / BASIS_POINTS * table["traded"]
+    table["days"] = earned["days"]
+    return table
 
 
 def _window_codes(days: pd.Index, windows: dict[str, tuple[str, str]]) -> np.ndarray:

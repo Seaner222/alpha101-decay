@@ -4,7 +4,7 @@ Do WorldQuant's [101 Formulaic Alphas](https://arxiv.org/abs/1601.00991) still p
 
 The paper tested its alphas on 2010 to 2013 data and deducted no trading costs. This project rebuilds the formulas in Python and runs the same tests in three windows on the point-in-time S&P 500: the paper's own sample (2010 to 2013), the gap before publication (2014 to 2015), and everything since (2016 onward).
 
-**Status:** Phase 3, the test: the forward returns, the daily ICs, their t-statistics, the decay regression and the multiple-testing count are built.
+**Status:** Phase 3, the test: the forward returns, the daily ICs, their t-statistics, the decay regression, the multiple-testing count and the portfolios with their trading costs are built.
 
 ## Setup
 
@@ -51,7 +51,7 @@ src/alpha101/
     edgar.py       Phase 2: SEC's records of every filer
     industry.py    Phase 2: each price file's SEC record and industry code
     evaluate.py    Phase 3: the forward returns, the daily IC, its t-statistics, the decay
-                   regression and what luck gives across many tests, and the rest to come
+                   regression, what luck gives across many tests, and the portfolios' costs
 tests/             pytest suite
 scripts/           one-off checks
 reference/         hand-checked tables, kept in git
@@ -141,3 +141,7 @@ Phase 3 sets each alpha against the return a trade on it earns. An alpha compute
 ## Multiple testing
 
 With 100 alphas tested in each window, a few clear any bar by luck. `evaluate.luck_t` measures how many. In each window it takes each alpha's mean out of its daily ICs, so that no alpha has any true IC, and redraws the window's days in blocks of 20, each day keeping all the alphas' ICs together, since on a given day they rise and fall together. Each of 2,000 such histories gets the same Newey-West t-statistics (`evaluate.newey_west_t` computes them for all the alphas at once), and luck's counts of alphas that clear t > 3, Harvey, Liu and Zhu's hurdle, are set against the real ones. `evaluate.multiple_testing` adds Benjamini and Hochberg's correction, which keeps the expected share of false finds among the alphas it accepts at 5%, with Benjamini and Yekutieli's and Holm's beside it. `scripts/check_significance.py` writes both into `reports/significance.md` in about half a minute, and `scripts/check_decay.py` applies Benjamini and Hochberg's correction to the decay regression's changes in `reports/decay.md`.
+
+## Portfolios and costs
+
+An IC says how well an alpha orders the next day's returns, not whether following it would pay for the trades. `evaluate.rank_weights` turns each alpha into a daily portfolio: a stock's weight is its rank's distance from the middle rank, scaled so that the absolute weights add up to 1, half of them long and half short. In the paper's operators, that is scale(rank(alpha) − ½). `evaluate.portfolio_returns` buys day t's book at day t+1's open and holds it to day t+2's, and measures the fraction of it that the day's trades buy and sell, Σ|w(t) − w(t−1)|. A stock without a forward return keeps its weight and earns 0, since day t's close cannot know that its shares are about to stop trading. `evaluate.window_costs` takes trading costs of 0, 2, 5 and 10 basis points on each dollar traded from each window's mean return, and gives the break-even cost, which leaves nothing: the mean gross return over the mean traded fraction. `scripts/build_portfolios.py` does this for the 100 alphas in about a minute, saves the daily returns and traded fractions to `data/processed/portfolio_gross.parquet` and `data/processed/portfolio_traded.parquet`, and writes `reports/portfolios.md`. In the build of 30 December 2026, the median alpha traded 0.70 of its book a day and broke even at about 0.5, −0.1 and 1.0 basis points in the three windows, and no alpha's 95% interval reached 10.

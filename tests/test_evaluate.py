@@ -1,6 +1,6 @@
-"""Phase 3, tasks 3.1 to 3.5: the forward returns, the daily IC, its Newey-West tests, the
-decay regression and what luck gives across many tests. Every test runs offline on small
-made-up tables."""
+"""Phase 3, tasks 3.1 to 3.6: the forward returns, the daily IC, its Newey-West tests, the
+decay regression, what luck gives across many tests, and the rank portfolios with their
+trading costs. Every test runs offline on small made-up tables."""
 
 import warnings
 
@@ -13,6 +13,7 @@ from statsmodels.stats.sandwich_covariance import S_hac_simple
 
 from alpha101 import evaluate
 from alpha101.evaluate import (
+    COSTS_BPS,
     DECAY_COLUMNS,
     DECAY_TERMS,
     FWD_REASONS,
@@ -20,6 +21,7 @@ from alpha101.evaluate import (
     MIN_STOCKS,
     MISSING_COLUMNS,
     POOLED_TERMS,
+    PORTFOLIO_COLUMNS,
     TEST_COLUMNS,
     WINDOW_COLUMNS,
     daily_ic,
@@ -31,10 +33,14 @@ from alpha101.evaluate import (
     newey_west_lags,
     newey_west_t,
     pooled_decay,
+    portfolio_returns,
+    rank_weights,
     same_close_returns,
+    window_costs,
     window_means,
     window_tests,
 )
+from alpha101.operators import rank, scale
 
 DAYS = pd.bdate_range("2024-01-01", periods=8, name="date")
 OPENS = [10, 20, 25, 30, 24, 12, 18, 9]
@@ -719,3 +725,177 @@ def test_missing_p_values_are_neither_tests_nor_passes():
         multiple_testing(p, method="bonferroni")
     with pytest.raises(ValueError, match="rate"):
         multiple_testing(p, rate=0)
+
+
+# Task 3.6: the rank portfolios and their trading costs.
+
+
+def test_a_weight_is_the_ranks_distance_from_the_middle_over_all_the_distances():
+    # Four stocks: 1.5, 0.5, 0.5 and 1.5 from the middle rank, 2.5, a total of 4. Five:
+    # 2, 1, 0, 1 and 2 from 3, a total of 6. Only the order counts, not the 400.
+    alpha = frame([[10, 20, 30, 40, np.nan], [1, 2, 3, 4, 400]])
+    found = rank_weights(alpha, everyone(alpha))
+    expected = [[-0.375, -0.125, 0.125, 0.375, 0], [-1 / 3, -1 / 6, 0, 1 / 6, 1 / 3]]
+    np.testing.assert_allclose(found.to_numpy(), expected, atol=1e-15)
+    assert found.index.equals(alpha.index) and found.columns.equals(alpha.columns)
+
+
+def test_tied_values_share_their_average_rank_in_the_weights():
+    # Ranks 1.5, 1.5, 3 and 4 around 2.5, then 1, 3, 3 and 3.
+    alpha = frame([[1, 1, 2, 3], [5, 7, 7, 7]])
+    expected = [[-0.25, -0.25, 0.125, 0.375], [-0.5, 1 / 6, 1 / 6, 1 / 6]]
+    np.testing.assert_allclose(rank_weights(alpha, everyone(alpha)).to_numpy(), expected,
+                               atol=1e-15)
+
+
+def test_the_weights_are_the_papers_scale_of_rank_less_a_half():
+    rng = np.random.default_rng(36)
+    days = pd.bdate_range("2024-01-01", periods=40, name="date")
+    files = [f"F{k:02}" for k in range(30)]
+    shape = (len(days), len(files))
+    alpha = pd.DataFrame(rng.integers(0, 8, shape).astype(float), index=days, columns=files)
+    alpha = alpha.mask(rng.random(shape) < 0.1)
+    universe = pd.DataFrame(rng.random(shape) < 0.8, index=days, columns=files)
+    found = rank_weights(alpha, universe).to_numpy()
+    paper = scale(rank(alpha, universe) - 0.5, universe).fillna(0.0).to_numpy()
+    np.testing.assert_allclose(found, paper, atol=1e-14)
+    # Each day half the book is long and half short, and the absolute weights add up to 1.
+    np.testing.assert_allclose(np.where(found > 0, found, 0).sum(axis=1), 0.5, atol=1e-14)
+    np.testing.assert_allclose(np.where(found < 0, found, 0).sum(axis=1), -0.5, atol=1e-14)
+
+
+def test_a_file_outside_the_universe_or_without_a_finite_value_gets_no_weight():
+    alpha = frame([[1, 2, 3, 4, 5]] * 3)
+    universe = everyone(alpha)
+    universe.iloc[0, 4] = False
+    alpha.iloc[1, 4], alpha.iloc[2, 4] = np.nan, np.inf
+    expected = [[-0.375, -0.125, 0.125, 0.375, 0]] * 3
+    np.testing.assert_allclose(rank_weights(alpha, universe).to_numpy(), expected, atol=1e-15)
+
+
+def test_a_day_whose_values_all_tie_or_with_fewer_than_two_has_an_empty_book():
+    nan = np.nan
+    alpha = frame([[2, 2, 2], [nan, nan, 1], [nan, nan, nan], [1, 2, 3]])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no division of 0 by 0 on the way
+        found = rank_weights(alpha, everyone(alpha))
+    assert found.to_numpy().tolist() == [[0, 0, 0], [0, 0, 0], [0, 0, 0], [-0.5, 0, 0.5]]
+
+
+def test_the_gross_return_is_the_weights_times_the_forward_returns():
+    weights = frame([[-0.375, -0.125, 0.125, 0.375], [0.5, 0, -0.5, 0]])
+    fwd = frame([[0.01, 0.02, -0.01, 0.03], [0.02, 0.5, -0.01, 0.5]])
+    found = portfolio_returns(weights, fwd)
+    assert list(found.columns) == PORTFOLIO_COLUMNS and found.index.equals(weights.index)
+    # -0.00375 - 0.0025 - 0.00125 + 0.01125, then 0.01 + 0.005.
+    assert found["gross"].tolist() == pytest.approx([0.00375, 0.015])
+
+
+def test_a_stock_held_without_a_forward_return_earns_nothing():
+    nan = np.nan
+    weights = frame([[-0.5, 0, 0.5], [-0.5, 0, 0.5], [0, 0, 0], [-0.5, 0, 0.5]])
+    fwd = frame([[0.01, 0.02, 0.03], [0.01, 0.02, nan], [0.01, 0.02, 0.03], [nan, nan, nan]])
+    found = portfolio_returns(weights, fwd)["gross"]
+    # CCC's missing return adds 0 on day 1; an empty book earns 0; and on day 3 no return
+    # is known, so neither is the portfolio's.
+    assert found.iloc[:3].tolist() == pytest.approx([0.01, -0.005, 0.0])
+    assert np.isnan(found.iloc[3])
+
+
+def test_the_traded_fraction_adds_up_every_purchase_and_sale():
+    nan = np.nan
+    alpha = frame([
+        [1, 2, 3, 4],
+        [1, 2, 3, 5],  # the same order: nothing to trade
+        [4, 3, 2, 1],  # the opposite book: every position turned over, 2
+        [4, 3, 2, nan],  # DDD goes: from .375 .125 -.125 -.375 to .5 0 -.5 0
+        [6, 6, 6, 6],  # all tied: the book is sold off, 1
+        [1, 2, 3, 4],  # and bought back, 1
+    ])
+    weights = rank_weights(alpha, everyone(alpha))
+    traded = portfolio_returns(weights, 0 * alpha.fillna(0))["traded"]
+    assert np.isnan(traded.iloc[0])  # no book before the first
+    assert traded.iloc[1:].tolist() == pytest.approx([0, 2, 1, 1, 1])
+
+
+def test_day_ts_book_earns_the_return_from_the_next_open_to_the_one_after():
+    # The weights follow the order of the returns to come, so the book gains on every day
+    # that has them; the last two days have none.
+    rng = np.random.default_rng(8)
+    open_ = pd.DataFrame(rng.uniform(10, 20, (len(DAYS), 5)), index=DAYS, columns=FILES)
+    universe = everyone(open_)
+    weights = rank_weights(open_.shift(-2) / open_.shift(-1), universe)
+    found = portfolio_returns(weights, forward_returns(open_, universe))["gross"]
+    expected = [(weights.iloc[t] * (open_.iloc[t + 2] / open_.iloc[t + 1] - 1)).sum()
+                for t in range(6)]
+    np.testing.assert_allclose(found.iloc[:6].to_numpy(), expected, atol=1e-15)
+    assert (found.iloc[:6] > 0).all() and found.iloc[6:].isna().all()
+
+
+def test_the_portfolio_checks_its_tables():
+    alpha = frame([[1, 2, 3], [3, 2, 1]])
+    universe = everyone(alpha)
+    weights, fwd = rank_weights(alpha, universe), 0 * alpha
+    with pytest.raises(ValueError, match="same days and files"):
+        rank_weights(alpha, universe.iloc[1:])
+    with pytest.raises(ValueError, match="True and False"):
+        rank_weights(alpha, universe.astype(float))
+    for other in (fwd.iloc[1:], fwd.rename(columns={"AAA": "ZZZ"})):
+        with pytest.raises(ValueError, match="same days and files"):
+            portfolio_returns(weights, other)
+    with pytest.raises(ValueError, match="in order"):
+        portfolio_returns(weights.iloc[::-1], fwd.iloc[::-1])
+    with pytest.raises(ValueError, match="finite"):
+        portfolio_returns(weights.replace(0.0, np.nan), fwd)
+
+
+TWO_WINDOWS = {"early": (str(DAYS[0].date()), str(DAYS[3].date())),
+               "late": (str(DAYS[4].date()), str(DAYS[7].date()))}
+
+
+def test_window_costs_give_the_break_even_cost_and_the_net_return():
+    nan = np.nan
+    # A's first day has no traded fraction and its last two no return: both are left out.
+    gross = table({"A": [0.05, 0.001, 0.003, 0.002, -0.001, -0.003, nan, nan],
+                   "B": [0.001] * 8, "C": [nan] * 8})
+    traded = table({"A": [nan, 0.5, 0.7, 0.6, 1, 1, 1, 1], "B": [0.0] * 8, "C": [0.5] * 8})
+    found = window_costs(gross, traded, TWO_WINDOWS)
+    nets = [f"net {cost}" for cost in COSTS_BPS]
+    assert list(found.columns) == ["gross", "traded", "breakeven", *nets, "days"]
+    assert found.index.tolist() == [("A", "early"), ("A", "late"), ("B", "early"),
+                                    ("B", "late"), ("C", "early"), ("C", "late")]
+    early, late = found.loc[("A", "early")], found.loc[("A", "late")]
+    assert early[["gross", "traded", "days"]].tolist() == pytest.approx([0.002, 0.6, 3])
+    assert early["breakeven"] == pytest.approx(0.002 / 0.6 * 10_000)
+    assert early[nets].tolist() == pytest.approx([0.002, 0.00188, 0.0017, 0.0014])
+    # Losing before costs: a negative break-even.
+    assert late[["gross", "breakeven", "days"]].tolist() == pytest.approx([-0.002, -20, 2])
+    # B never trades, so no cost can break it even; C has no returns at all.
+    assert np.isnan(found.loc[("B", "early"), "breakeven"])
+    assert found.loc[("B", "early"), nets].tolist() == pytest.approx([0.001] * 4)
+    assert found.loc[("C", "late")].drop("days").isna().all()
+    assert found.loc[("C", "late"), "days"] == 0
+
+
+def test_the_mean_net_return_is_the_mean_of_the_daily_ones():
+    rng = np.random.default_rng(37)
+    gross = pd.DataFrame(rng.normal(0, 0.01, (8, 3)), index=DAYS, columns=[1, 2, 3])
+    traded = pd.DataFrame(rng.uniform(0, 1, (8, 3)), index=DAYS, columns=[1, 2, 3])
+    gross, traded = gross.mask(rng.random((8, 3)) < 0.2), traded.mask(rng.random((8, 3)) < 0.2)
+    found = window_costs(gross, traded, TWO_WINDOWS, costs=(2.5,))
+    assert "net 2.5" in found.columns
+    for (column, name), row in found.iterrows():
+        first, last = TWO_WINDOWS[name]
+        daily = (gross[column] - 0.00025 * traded[column]).loc[first:last].dropna()
+        assert row["days"] == len(daily)
+        assert row["net 2.5"] == pytest.approx(daily.mean())
+
+
+def test_window_costs_check_their_tables():
+    gross = table({"A": [0.001] * 8})
+    with pytest.raises(ValueError, match="same days and columns"):
+        window_costs(gross, gross.iloc[1:], TWO_WINDOWS)
+    with pytest.raises(ValueError, match="same days and columns"):
+        window_costs(gross, gross.rename(columns={"A": "B"}), TWO_WINDOWS)
+    with pytest.raises(ValueError, match="0 or more"):
+        window_costs(gross, gross, TWO_WINDOWS, costs=(2, -1))
