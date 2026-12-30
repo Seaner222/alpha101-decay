@@ -6,7 +6,8 @@ follow the same rule.
 
 Built: the forward returns (task 3.1), the daily rank IC (task 3.2), its Newey-West
 t-statistics (task 3.3), the decay regression (task 3.4), what luck gives across many tests
-(task 3.5), and the rank portfolios with their trading costs (task 3.6).
+(task 3.5), the rank portfolios with their trading costs (task 3.6), and the ICs on many
+random picks of the universe, for the survivorship check (task 3.7).
 """
 
 from __future__ import annotations
@@ -143,6 +144,48 @@ def daily_ic(
     ic = np.full(len(stocks), np.nan)
     ic[defined] = xy[defined] / np.sqrt(xx[defined] * yy[defined])
     return pd.DataFrame({"ic": ic, "stocks": stocks}, index=alpha.index, columns=IC_COLUMNS)
+
+
+def picks_ic(
+    alpha: pd.DataFrame,
+    fwd: pd.DataFrame,
+    universe: pd.DataFrame,
+    picks: list[tuple[slice, np.ndarray]],
+    min_stocks: int = MIN_STOCKS,
+) -> pd.DataFrame:
+    """Each day's IC on many picks of the universe's stocks at once.
+
+    alpha, fwd and universe are as for daily_ic, and picks as universe.random_picks gives
+    them: for each run of days, the slice of its rows and a table of True and False with a
+    row per file and a column per pick. Each day's stocks are ranked once, over the whole
+    universe as in daily_ic, and a pick's IC is the correlation of those ranks over its own
+    stocks. Ranking each pick's stocks again, as daily_ic would with the pick as its
+    universe, moves an IC a little and takes many times as long. A pick of the whole
+    universe gets daily_ic's ICs. As there, a day has no IC on a pick with fewer than
+    min_stocks stocks that have both values, or whose stocks all share one rank.
+
+    Returns a table with days as rows and picks as columns; a day in no run has no IC.
+    """
+    _check_tables(universe, alpha=alpha, fwd=fwd)
+    shapes = {held.shape for _, held in picks}
+    if len(shapes) != 1 or next(iter(shapes))[0] != universe.shape[1]:
+        raise ValueError("every run of picks must have a row per file and the same picks")
+    ok = universe.to_numpy() & np.isfinite(alpha.to_numpy()) & np.isfinite(fwd.to_numpy())
+    x = np.where(ok, alpha.where(ok).rank(axis=1).to_numpy(), 0.0)
+    y = np.where(ok, fwd.where(ok).rank(axis=1).to_numpy(), 0.0)
+    parts = [ok.astype(float), x, y, x * x, y * y, x * y]
+    ic = np.full((len(ok), next(iter(shapes))[1]), np.nan)
+    for rows, held in picks:
+        # A matrix product sums each part over each pick's stocks. The ranks are whole or
+        # half numbers, so the sums are exact, and stocks that share one rank give exactly 0.
+        stocks, sx, sy, sxx, syy, sxy = (part[rows] @ held.astype(float) for part in parts)
+        n = np.maximum(stocks, 1)
+        xy, xx, yy = sxy - sx * sy / n, sxx - sx * sx / n, syy - sy * sy / n
+        defined = (stocks >= min_stocks) & (xx > 0) & (yy > 0)
+        found = np.full(stocks.shape, np.nan)
+        found[defined] = xy[defined] / np.sqrt(xx[defined] * yy[defined])
+        ic[rows] = found
+    return pd.DataFrame(ic, index=alpha.index).rename_axis(columns="pick")
 
 
 def window_means(

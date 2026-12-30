@@ -4,7 +4,7 @@ Do WorldQuant's [101 Formulaic Alphas](https://arxiv.org/abs/1601.00991) still p
 
 The paper tested its alphas on 2010 to 2013 data and deducted no trading costs. This project rebuilds the formulas in Python and runs the same tests in three windows on the point-in-time S&P 500: the paper's own sample (2010 to 2013), the gap before publication (2014 to 2015), and everything since (2016 onward).
 
-**Status:** Phase 3, the test: the forward returns, the daily ICs, their t-statistics, the decay regression, the multiple-testing count and the portfolios with their trading costs are built.
+**Status:** Phase 3, the test: the forward returns, the daily ICs, their t-statistics, the decay regression, the multiple-testing count, the portfolios with their trading costs and the survivorship check are built.
 
 ## Setup
 
@@ -42,7 +42,8 @@ src/alpha101/
     data.py        Phase 1: universe and price tables
     download.py    Phase 1: the request ledger and the download loop
     clean.py       Phase 1: the price files' events, fixes and tables
-    universe.py    Phase 1: coverage by year and the constant universe
+    universe.py    Phase 1: coverage by year and the constant universe, and Phase 3's random
+                   picks of members to set it against
     inputs.py      Phase 2: the formulas' inputs, loaded from the tables
     operators.py   Phase 2: the paper's operators
     formulas.py    Phase 2: the paper's notation, read from a local copy of the paper
@@ -51,7 +52,8 @@ src/alpha101/
     edgar.py       Phase 2: SEC's records of every filer
     industry.py    Phase 2: each price file's SEC record and industry code
     evaluate.py    Phase 3: the forward returns, the daily IC, its t-statistics, the decay
-                   regression, what luck gives across many tests, and the portfolios' costs
+                   regression, what luck gives across many tests, the portfolios' costs, and
+                   the ICs on random picks of members
 tests/             pytest suite
 scripts/           one-off checks
 reference/         hand-checked tables, kept in git
@@ -145,3 +147,9 @@ With 100 alphas tested in each window, a few clear any bar by luck. `evaluate.lu
 ## Portfolios and costs
 
 An IC says how well an alpha orders the next day's returns, not whether following it would pay for the trades. `evaluate.rank_weights` turns each alpha into a daily portfolio: a stock's weight is its rank's distance from the middle rank, scaled so that the absolute weights add up to 1, half of them long and half short. In the paper's operators, that is scale(rank(alpha) − ½). `evaluate.portfolio_returns` buys day t's book at day t+1's open and holds it to day t+2's, and measures the fraction of it that the day's trades buy and sell, Σ|w(t) − w(t−1)|. A stock without a forward return keeps its weight and earns 0, since day t's close cannot know that its shares are about to stop trading. `evaluate.window_costs` takes trading costs of 0, 2, 5 and 10 basis points on each dollar traded from each window's mean return, and gives the break-even cost, which leaves nothing: the mean gross return over the mean traded fraction. `scripts/build_portfolios.py` does this for the 100 alphas in about a minute, saves the daily returns and traded fractions to `data/processed/portfolio_gross.parquet` and `data/processed/portfolio_traded.parquet`, and writes `reports/portfolios.md`. In the build of 30 December 2026, the median alpha traded 0.70 of its book a day and broke even at about 0.5, −0.1 and 1.0 basis points in the three windows, and no alpha's 95% interval reached 10.
+
+## Survivorship check
+
+The index's members change, and about a tenth of 2010-13's have no prices, so an IC can move because other companies are measured, not because the alpha decayed. `scripts/check_survivorship.py` measures the alphas again on the constant universe alone, the 271 companies in the index on every study day, with the alphas' values and every rule unchanged. The two universes have the same days, so the script measures their difference directly: `evaluate.decay_regression` and `evaluate.pooled_decay` take the gap, each day's IC on the constant universe less the full universe's. With fewer stocks an IC is noisier, whichever companies they are, so `universe.random_picks` draws 400 random picks of 271 members, and `evaluate.picks_ic` measures each alpha on all of them at once, to show what as few stocks give. The script takes about a minute and saves the constant universe's daily ICs, gross returns and traded fractions to `data/processed/ic_constant.parquet`, `data/processed/portfolio_gross_constant.parquet` and `data/processed/portfolio_traded_constant.parquet`. It writes `reports/survivorship.md`, whose first table sets both universes side by side in each window.
+
+In the run of 30 December 2026 the two agreed: 6, 1 and 24 alphas had t > 3 on the constant universe, against 5, 3 and 26 on the full one, and the average alpha's change from 2010-13 to 2016-26 differed by only −0.0003 (t −0.51). Eight alphas' ICs fell with a t below −2 on the full universe, and six of them did on the constant one too. The ranks inside the formulas are still taken over all the members. In a one-off check the same day, recomputing every tenth day's alphas with ranks over the 271 companies alone moved no window's average IC by more than 0.0002.

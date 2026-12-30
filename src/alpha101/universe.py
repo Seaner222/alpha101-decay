@@ -10,7 +10,8 @@ coverage is the share of its member-days in the first part.
 
 The constant universe is the files whose company was in the index on every trading day of
 the study. A file, not a ticker: a company that changed ticker keeps one file, so Anthem,
-Elevance Health since 2022, stays in.
+Elevance Health since 2022, stays in. random_picks draws random parts of the full universe
+that are as small, for task 3.7 to set it against.
 """
 
 from __future__ import annotations
@@ -222,6 +223,41 @@ def constant_universe(
         company = "; ".join(dict.fromkeys(name for name in own["company"] if name))
         records.append((file, tickers, company, int(empty[file])))
     return pd.DataFrame(records, columns=CONSTANT_COLUMNS)
+
+
+def random_picks(
+    universe: pd.DataFrame, size: int, picks: int, seed: int = 0
+) -> list[tuple[slice, np.ndarray]]:
+    """Random picks of a universe's files, size of them a day: what a smaller universe, such
+    as the constant one, is set against, to tell which companies it holds from how few.
+
+    universe is a table of True and False, with days as rows and files as columns. Each pick
+    puts all the files in a random order of its own, and each day holds the first size of
+    that day's files in it, so a pick changes only on the days the universe does. seed fixes
+    the orders.
+
+    Returns the days in runs with the same files, in order. Each run is the slice of its rows
+    and a table with a row per file and a column per pick, True for the files the pick holds.
+    Raises ValueError if size or picks is less than 1, or if a day has fewer than size files.
+    """
+    if size < 1 or picks < 1:
+        raise ValueError("size and picks must be 1 or more")
+    member = universe.to_numpy(dtype=bool)
+    days, files = member.shape
+    if (member.sum(axis=1) < size).any():
+        raise ValueError(f"a day has fewer than {size} files in the universe")
+    rng = np.random.default_rng(seed)
+    place = np.column_stack([rng.permutation(files) for _ in range(picks)])
+    changed = np.ones(days, dtype=bool)
+    changed[1:] = (member[1:] != member[:-1]).any(axis=1)
+    starts = np.flatnonzero(changed)
+    runs = []
+    for first, after in zip(starts, [*starts[1:], days]):
+        # The files outside the universe go behind all the others.
+        order = np.where(member[first][:, None], place, files)
+        last = np.partition(order, size - 1, axis=0)[size - 1]
+        runs.append((slice(int(first), int(after)), order <= last))
+    return runs
 
 
 def constant_holders(sources: pd.DataFrame, status: pd.Series, days: pd.DatetimeIndex) -> pd.DataFrame:

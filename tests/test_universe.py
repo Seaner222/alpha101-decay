@@ -1,5 +1,6 @@
 """Task 1.6: the rows' coverage, the member-days by period, the missing names and the
-constant universe. Every test runs offline on small made-up tables."""
+constant universe; and task 3.7's random picks of a universe. Every test runs offline on
+small made-up tables."""
 
 import numpy as np
 import pandas as pd
@@ -236,3 +237,72 @@ def test_constant_holders_join_a_companys_rows_whatever_their_files():
     table = universe.constant_holders(sources, status, DAYS)
     # Joined Co was always in the index, but Tiingo has prices for its second row only.
     assert table.values.tolist() == [["AAA", "AAA", "AAA", 0], ["Joined Co", "OLD NEW", "NEW", 3]]
+
+
+# Task 3.7: random picks of a universe.
+
+
+def picked_from() -> pd.DataFrame:
+    """Twelve files on the six days: K and L join on the third day, and C leaves on the
+    fifth."""
+    table = pd.DataFrame(True, index=DAYS, columns=list("ABCDEFGHIJKL"))
+    table.loc[: DAYS[1], ["K", "L"]] = False
+    table.loc[DAYS[4] :, "C"] = False
+    return table
+
+
+def test_each_pick_holds_size_files_of_each_days_universe():
+    table = picked_from()
+    runs = universe.random_picks(table, size=5, picks=40, seed=1)
+    # One run for each stretch of days with the same files.
+    assert [(rows.start, rows.stop) for rows, _ in runs] == [(0, 2), (2, 4), (4, 6)]
+    for rows, held in runs:
+        assert held.shape == (12, 40) and held.dtype == bool
+        assert (held.sum(axis=0) == 5).all()
+        assert not held[~table.iloc[rows.start].to_numpy()].any()
+
+
+def test_a_pick_changes_only_as_far_as_the_universe_does():
+    runs = universe.random_picks(picked_from(), size=5, picks=40, seed=1)
+    before, joined, left = (held for _, held in runs)
+    # K and L join: a pick can only take them in, each for a file it held.
+    came, went = joined & ~before, before & ~joined
+    assert came[10:].any() and not came[:10].any()
+    assert (came.sum(axis=0) == went.sum(axis=0)).all()
+    # C leaves: a pick that held it takes one file in its place, and the others stay as
+    # they were.
+    held_c = joined[2]
+    assert 0 < held_c.sum() < 40
+    assert (left[:, ~held_c] == joined[:, ~held_c]).all()
+    came, went = left & ~joined, joined & ~left
+    assert (came[:, held_c].sum(axis=0) == 1).all()
+    assert went[2, held_c].all() and (went[:, held_c].sum(axis=0) == 1).all()
+
+
+def test_every_file_and_every_pair_can_be_picked_alike():
+    table = pd.DataFrame(True, index=DAYS[:1], columns=list("ABCDEFGH"))
+    ((_, held),) = universe.random_picks(table, size=2, picks=4000, seed=3)
+    # 2 of 8 files: each is in a quarter of the picks, give or take 0.007, and each of the
+    # 28 pairs is 143 of the 4,000 picks, give or take 12.
+    np.testing.assert_allclose(held.mean(axis=1), 0.25, atol=0.03)
+    _, counts = np.unique(held, axis=1, return_counts=True)
+    assert len(counts) == 28 and counts.min() > 90 and counts.max() < 200
+
+
+def test_random_picks_follow_their_seed():
+    table = picked_from()
+    one, again, other = (universe.random_picks(table, 5, 40, seed=s) for s in (1, 1, 2))
+    assert all((a == b).all() for (_, a), (_, b) in zip(one, again))
+    assert any((a != b).any() for (_, a), (_, b) in zip(one, other))
+    # As many files as a day has: the pick is the day's universe.
+    held = universe.random_picks(table, 10, 3)[0][1]
+    assert (held == table.iloc[0].to_numpy()[:, None]).all()
+
+
+def test_random_picks_check_their_numbers():
+    table = picked_from()
+    for size, picks in ((0, 1), (1, 0)):
+        with pytest.raises(ValueError, match="1 or more"):
+            universe.random_picks(table, size, picks)
+    with pytest.raises(ValueError, match="fewer than 11 files"):
+        universe.random_picks(table, 11, 1)  # the first two days have 10

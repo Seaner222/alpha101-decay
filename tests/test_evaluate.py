@@ -1,6 +1,7 @@
-"""Phase 3, tasks 3.1 to 3.6: the forward returns, the daily IC, its Newey-West tests, the
-decay regression, what luck gives across many tests, and the rank portfolios with their
-trading costs. Every test runs offline on small made-up tables."""
+"""Phase 3, tasks 3.1 to 3.7: the forward returns, the daily IC, its Newey-West tests, the
+decay regression, what luck gives across many tests, the rank portfolios with their trading
+costs, and the ICs on many picks of the universe at once. Every test runs offline on small
+made-up tables."""
 
 import warnings
 
@@ -32,6 +33,7 @@ from alpha101.evaluate import (
     multiple_testing,
     newey_west_lags,
     newey_west_t,
+    picks_ic,
     pooled_decay,
     portfolio_returns,
     rank_weights,
@@ -41,6 +43,7 @@ from alpha101.evaluate import (
     window_tests,
 )
 from alpha101.operators import rank, scale
+from alpha101.universe import random_picks
 
 DAYS = pd.bdate_range("2024-01-01", periods=8, name="date")
 OPENS = [10, 20, 25, 30, 24, 12, 18, 9]
@@ -899,3 +902,92 @@ def test_window_costs_check_their_tables():
         window_costs(gross, gross.rename(columns={"A": "B"}), TWO_WINDOWS)
     with pytest.raises(ValueError, match="0 or more"):
         window_costs(gross, gross, TWO_WINDOWS, costs=(2, -1))
+
+
+# Task 3.7: the ICs on many picks of the universe at once.
+
+
+def messy(rng, days: int = 12, files: int = 30):
+    """An alpha with ties, gaps and infinities, forward returns with gaps, and a universe
+    that changes every few days."""
+    index = pd.bdate_range("2024-01-01", periods=days, name="date")
+    columns = [f"F{k:02}" for k in range(files)]
+    alpha = rng.integers(0, 12, (days, files)).astype(float)
+    alpha[rng.random((days, files)) < 0.1] = np.nan
+    alpha[rng.random((days, files)) < 0.03] = np.inf
+    fwd = np.round(rng.normal(0, 0.02, (days, files)), 3)
+    fwd[rng.random((days, files)) < 0.1] = np.nan
+    member = np.repeat(rng.random((-(-days // 4), files)) < 0.8, 4, axis=0)[:days]
+    return (pd.DataFrame(alpha, index, columns), pd.DataFrame(fwd, index, columns),
+            pd.DataFrame(member, index, columns))
+
+
+def test_a_picks_ic_keeps_the_ranks_of_the_whole_universe():
+    alpha, fwd = frame([[1, 2, 3, 4, 5]]), frame([[0.01, 0.02, 0.03, 0.05, 0.04]])
+    held = np.array([True, False, False, True, True])[:, None]  # AAA, DDD and EEE
+    found = picks_ic(alpha, fwd, everyone(fwd), [(slice(0, 1), held)], min_stocks=3)
+    # Their ranks over all five are 1, 4, 5 and 1, 5, 4, whose correlation is 69 / 78; ranked
+    # again among themselves they would be 1, 2, 3 and 1, 3, 2, with a correlation of 0.5.
+    assert found.iloc[0, 0] == pytest.approx(69 / 78)
+    assert found.index.equals(fwd.index) and found.columns.name == "pick"
+
+
+def test_a_pick_of_the_whole_universe_gets_the_daily_ic():
+    alpha, fwd, universe = messy(np.random.default_rng(37))
+    alpha.iloc[2] = 1.0  # a day whose values all tie
+    alpha.iloc[5, 4:] = np.nan  # and one with few of them
+    all_files = np.ones((alpha.shape[1], 2), dtype=bool)
+    found = picks_ic(alpha, fwd, universe, [(slice(0, 12), all_files)], min_stocks=5)
+    expected = daily_ic(alpha, fwd, universe, min_stocks=5)["ic"].to_numpy()
+    assert np.isnan(expected).tolist() == [k in (2, 5) for k in range(12)]
+    # Exactly, for each of the two picks.
+    np.testing.assert_array_equal(found.to_numpy(), np.column_stack([expected, expected]))
+
+
+def test_every_picks_ic_is_the_correlation_over_its_own_stocks():
+    alpha, fwd, universe = messy(np.random.default_rng(38))
+    picks = random_picks(universe, size=12, picks=7, seed=5)
+    assert len(picks) == 3
+    found = picks_ic(alpha, fwd, universe, picks, min_stocks=2)
+    assert found.shape == (12, 7) and found.notna().all(axis=None)
+    for rows, held in picks:
+        for day in range(rows.start, rows.stop):
+            keep = (universe.iloc[day] & np.isfinite(alpha.iloc[day])
+                    & fwd.iloc[day].notna()).to_numpy()
+            x, y = alpha.iloc[day][keep].rank(), fwd.iloc[day][keep].rank()
+            for pick in range(7):
+                own = held[keep, pick]
+                expected = np.corrcoef(x[own], y[own])[0, 1]
+                assert found.iloc[day, pick] == pytest.approx(expected, abs=1e-12)
+
+
+def test_a_picks_day_has_an_ic_under_the_daily_ics_rules():
+    alpha = frame([[1, 2, 3, 4, 5], [2, 2, 2, 4, 5], [1, 2, 3, 4, 5], [1, 2, np.nan, 4, 5],
+                   [np.nan, np.nan, np.nan, 4, 5], [1, 2, 3, 4, 5]])
+    fwd = frame([[0.01, 0.02, 0.03, 0.04, 0.05]] * 6)
+    fwd.iloc[2, :3] = 0.01
+    universe = everyone(fwd)
+    universe.loc[DAYS[0], "AAA"] = False
+    first, last = np.array([True] * 3 + [False] * 2), np.array([False] + [True] * 4)
+    picks = [(slice(0, 5), np.column_stack([first, last]))]
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # no division of 0 by 0 on the way
+        found = picks_ic(alpha, fwd, universe, picks, min_stocks=3)
+    # The first pick has two stocks on day 0, since AAA is outside the universe; three that
+    # share one value on day 1 and one return on day 2; two on day 3, since CCC has no value;
+    # and none on day 4. Day 5 is in no run.
+    assert found[0].isna().all()
+    assert found[1].notna().tolist() == [True, True, True, True, False, False]
+    assert picks_ic(alpha, fwd, universe, picks, min_stocks=2)[0].notna().tolist() == [
+        True, False, False, True, False, False]
+    assert picks_ic(alpha, fwd, universe, picks).isna().all(axis=None)  # MIN_STOCKS
+
+
+def test_picks_ic_checks_its_tables():
+    fwd = frame([[0.01, 0.02, 0.03]] * 2)
+    universe, held = everyone(fwd), np.ones((3, 2), dtype=bool)
+    with pytest.raises(ValueError, match="alpha, fwd and universe must have the same days"):
+        picks_ic(fwd.iloc[:1], fwd, universe, [(slice(0, 2), held)])
+    for picks in ([], [(slice(0, 2), held[:2])], [(slice(0, 1), held), (slice(1, 2), held[:, :1])]):
+        with pytest.raises(ValueError, match="a row per file and the same picks"):
+            picks_ic(fwd, fwd, universe, picks)
