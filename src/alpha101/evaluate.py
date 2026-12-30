@@ -6,8 +6,9 @@ follow the same rule.
 
 Built: the forward returns (task 3.1), the daily rank IC (task 3.2), its Newey-West
 t-statistics (task 3.3), the decay regression (task 3.4), what luck gives across many tests
-(task 3.5), the rank portfolios with their trading costs (task 3.6), and the ICs on many
-random picks of the universe, for the survivorship check (task 3.7).
+(task 3.5), the rank portfolios with their trading costs (task 3.6), the ICs on many random
+picks of the universe, for the survivorship check (task 3.7), and the shuffled calendars
+behind the headline chart's band (task 3.8).
 """
 
 from __future__ import annotations
@@ -49,6 +50,7 @@ MULTIPLE_TESTING = {
     "holm": "Holm's: the chance of even one false find",
 }
 PORTFOLIO_COLUMNS = ["gross", "traded"]
+BAND_COLUMNS = ["low", "high"]
 # The one-way trading costs window_costs takes off the returns unless told otherwise, in
 # basis points (hundredths of a percent) of the money traded.
 COSTS_BPS = (0, 2, 5, 10)
@@ -348,6 +350,87 @@ def luck_t(
     index = pd.MultiIndex.from_product([list(windows), range(resamples)],
                                        names=["window", "resample"])
     return pd.DataFrame(found.reshape(-1, ic.shape[1]), index=index, columns=ic.columns)
+
+
+def shuffled_calendars(
+    ic: pd.DataFrame,
+    windows: dict[str, tuple[str, str]] = WINDOWS,
+    shuffles: int = 4000,
+    block: int = 20,
+    seed: int = 0,
+) -> pd.DataFrame:
+    """The means that the columns, sorted by the first window, would show had none changed.
+
+    Part of what gives a column a high mean in one window is luck, which does not last. So
+    in a chart sorted by the first window, the top rows' later means fall back and the
+    bottom rows' rise, even if nothing changes. Shuffled calendars show by how much. Each
+    one cuts the days of the windows, in order, into blocks of block consecutive days (the
+    last may be shorter), puts the blocks in a random order, and deals the days out from the
+    start: as many to the first window as it has, then as many to the second, and so on.
+    Every column keeps all its ICs, so nothing about it has changed, and its windows differ
+    by luck alone. Each day keeps all the columns' ICs together, so they still move together,
+    and the blocks keep how a day's IC follows the days before it. The columns are then
+    sorted again, by their means in the shuffled first window.
+
+    ic holds daily ICs, the days as rows and the alphas as columns; windows maps a name to
+    its first and last day, and the first one sorts. Only the days with an IC in some column
+    are dealt, and a mean is over the column's days with an IC, as in window_means. Returns
+    one row per window and shuffle, indexed by both ("window", "shuffle"), with the sorted
+    places as columns: place 1 holds the column with the highest mean in the first window,
+    which it keeps in the others. seed fixes the shuffles.
+    """
+    if shuffles < 1 or block < 1:
+        raise ValueError("shuffles and block must be 1 or more")
+    rng = np.random.default_rng(seed)
+    label = window_of(ic.index, windows).reindex(ic.index).to_numpy()
+    has = np.isfinite(ic.to_numpy(dtype=float))
+    dealt = has.any(axis=1) & pd.notna(label)
+    values = np.where(has, ic.to_numpy(dtype=float), 0.0)[dealt]
+    has, label = has[dealt].astype(float), label[dealt]
+    days = len(values)
+    # The window that each day of a shuffled calendar falls in, from its first day on.
+    falls_in = np.repeat(np.arange(len(windows)), [(label == name).sum() for name in windows])
+    window = np.empty((shuffles, days), dtype=np.int8)  # where each shuffle puts each day
+    for s in range(shuffles):
+        blocks = rng.permutation(-(-days // block))
+        order = (blocks[:, None] * block + np.arange(block)).ravel()
+        window[s, order[order < days]] = falls_in
+    means = np.full((len(windows), shuffles, ic.shape[1]), np.nan)
+    for w in range(len(windows)):
+        # A matrix product sums each column over the days each shuffle puts in the window.
+        inside = (window == w).astype(float)
+        counts = inside @ has
+        np.divide(inside @ values, counts, out=means[w], where=counts > 0)
+    by_first = np.argsort(-means[0], axis=1, kind="stable")
+    means = np.take_along_axis(means, by_first[None], axis=2)
+    index = pd.MultiIndex.from_product([list(windows), range(shuffles)],
+                                       names=["window", "shuffle"])
+    return pd.DataFrame(means.reshape(-1, ic.shape[1]), index=index,
+                        columns=pd.RangeIndex(1, ic.shape[1] + 1, name="place"))
+
+
+def shuffled_band(dots: pd.DataFrame, share: float = 0.95, smooth: int = 4) -> pd.DataFrame:
+    """Where share of the shuffled calendars' means fall in each sorted place.
+
+    dots holds one window's rows of shuffled_calendars: a row per shuffle and a column per
+    place. A place's band runs between the two quantiles that leave (1 - share) / 2 of its
+    means out on either side. A few thousand shuffles leave those quantiles a little uneven
+    from one place to the next, so each is averaged with those of the smooth places on
+    either side of it. Near the ends it takes as many on both sides as the nearer end
+    allows, so that the average stays centred on its place, and the first place and the
+    last keep their own. Returns one row per place, with the two ends (BAND_COLUMNS).
+    """
+    if not 0 < share < 1:
+        raise ValueError("share must be between 0 and 1")
+    if smooth < 0:
+        raise ValueError("smooth must be 0 or more")
+    tail = (1 - share) / 2
+    ends = np.quantile(dots.to_numpy(dtype=float), [tail, 1 - tail], axis=0).T
+    band = []
+    for i in range(len(ends)):
+        near = min(smooth, i, len(ends) - 1 - i)
+        band.append(ends[i - near : i + near + 1].mean(axis=0))
+    return pd.DataFrame(band, index=dots.columns, columns=BAND_COLUMNS)
 
 
 def multiple_testing(p: pd.Series, rate: float = 0.05, method: str = "fdr_bh") -> pd.Series:

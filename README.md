@@ -4,7 +4,17 @@ Do WorldQuant's [101 Formulaic Alphas](https://arxiv.org/abs/1601.00991) still p
 
 The paper tested its alphas on 2010 to 2013 data and deducted no trading costs. This project rebuilds the formulas in Python and runs the same tests in three windows on the point-in-time S&P 500: the paper's own sample (2010 to 2013), the gap before publication (2014 to 2015), and everything since (2016 onward).
 
-**Status:** Phase 3, the test: the forward returns, the daily ICs, their t-statistics, the decay regression, the multiple-testing count, the portfolios with their trading costs and the survivorship check are built.
+**Status:** Phase 3, the test, is built: the forward returns, the daily ICs, their t-statistics, the decay regression, the multiple-testing count, the portfolios with their trading costs, the survivorship check and the headline chart. The write-up comes next.
+
+## Headline chart
+
+![The average daily IC of 100 alphas in three windows, a row per alpha, with the study's table above](reports/headline.png)
+
+An alpha's IC on a day says how well its ranking of the stocks matched their next returns. Each row is one alpha and each dot its average daily IC in one window, filled if its t is above 3. The table on top gives the study's three measures in each window, on all the index's members and on the 271 companies that were in it throughout.
+
+The rows are sorted by the IC in 2010-13, and that sets a trap. Luck helps to put an alpha at the top and does not last, so the top rows' later dots fall back, and the bottom rows' rise, even if nothing changes. The grey band allows for that. `evaluate.shuffled_calendars` deals the study's days out again 4,000 times, in blocks of 20 in a random order, into three windows of the real lengths, and `evaluate.shuffled_band` marks where 95% of the dots for 2016-26 then fall.
+
+In the run of 30 December 2026, the average alpha held up after publication: its IC did not fall (+0.0018 in 2010-13, +0.0042 in 2016-26). But the alphas that led in 2010-13 no longer led: 26 of the 100 dots for 2016-26 fell outside the band, which only 1 shuffled calendar in 2,000 matches. And the edge stayed small: in every window, the median alpha broke even at a trading cost of under 1 basis point. `scripts/build_chart.py` draws the chart in a few seconds and writes `reports/headline.md`, which reads it in full. It checks the two claims of the chart's title each time, and writes nothing if the numbers no longer support them.
 
 ## Setup
 
@@ -52,8 +62,8 @@ src/alpha101/
     edgar.py       Phase 2: SEC's records of every filer
     industry.py    Phase 2: each price file's SEC record and industry code
     evaluate.py    Phase 3: the forward returns, the daily IC, its t-statistics, the decay
-                   regression, what luck gives across many tests, the portfolios' costs, and
-                   the ICs on random picks of members
+                   regression, what luck gives across many tests, the portfolios' costs, the
+                   ICs on random picks of members, and the headline chart's shuffled calendars
 tests/             pytest suite
 scripts/           one-off checks
 reference/         hand-checked tables, kept in git

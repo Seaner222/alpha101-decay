@@ -1,7 +1,7 @@
-"""Phase 3, tasks 3.1 to 3.7: the forward returns, the daily IC, its Newey-West tests, the
+"""Phase 3, tasks 3.1 to 3.8: the forward returns, the daily IC, its Newey-West tests, the
 decay regression, what luck gives across many tests, the rank portfolios with their trading
-costs, and the ICs on many picks of the universe at once. Every test runs offline on small
-made-up tables."""
+costs, the ICs on many picks of the universe at once, and the shuffled calendars. Every test
+runs offline on small made-up tables."""
 
 import warnings
 
@@ -14,6 +14,7 @@ from statsmodels.stats.sandwich_covariance import S_hac_simple
 
 from alpha101 import evaluate
 from alpha101.evaluate import (
+    BAND_COLUMNS,
     COSTS_BPS,
     DECAY_COLUMNS,
     DECAY_TERMS,
@@ -38,6 +39,8 @@ from alpha101.evaluate import (
     portfolio_returns,
     rank_weights,
     same_close_returns,
+    shuffled_band,
+    shuffled_calendars,
     window_costs,
     window_means,
     window_tests,
@@ -991,3 +994,160 @@ def test_picks_ic_checks_its_tables():
     for picks in ([], [(slice(0, 2), held[:2])], [(slice(0, 1), held), (slice(1, 2), held[:, :1])]):
         with pytest.raises(ValueError, match="a row per file and the same picks"):
             picks_ic(fwd, fwd, universe, picks)
+
+
+# Task 3.8: the shuffled calendars behind the headline chart's band.
+
+# ic_frame's first 42 days fall into these: 10, 8 and 24 days.
+DEAL = {
+    "first": ("2024-01-01", "2024-01-12"),
+    "second": ("2024-01-15", "2024-01-24"),
+    "third": ("2024-01-25", "2024-02-27"),
+}
+
+
+def windows_dealt(block: int, shuffles: int = 40) -> np.ndarray:
+    """The window of DEAL that each shuffle puts each of 42 days in. One alpha has an IC of
+    2^i on day i, so the sum of a window's ICs names its days, and their number is known."""
+    ic = ic_frame(2.0 ** np.arange(42))
+    means = shuffled_calendars(ic, DEAL, shuffles=shuffles, block=block)
+    window = np.full((shuffles, 42), -1)
+    for w, (name, length) in enumerate({"first": 10, "second": 8, "third": 24}.items()):
+        sums = np.rint(means.loc[name][1].to_numpy() * length).astype(np.int64)
+        inside = (sums[:, None] >> np.arange(42)) & 1 == 1
+        assert (inside.sum(axis=1) == length).all() and (window[inside] == -1).all()
+        window[inside] = w
+    assert (window >= 0).all()  # every day is in exactly one window
+    return window
+
+
+def test_a_shuffled_calendar_deals_every_day_once_in_whole_blocks():
+    window = windows_dealt(block=5)  # eight blocks of 5 days and a last one of 2
+    cut = np.zeros(len(window), dtype=int)
+    for start in range(0, 42, 5):
+        days = window[:, start : start + 5]
+        assert (np.diff(days, axis=1) >= 0).all()  # a block's days are dealt in their order
+        cut += days[:, 0] != days[:, -1]
+    assert cut.max() == 2  # only the two borders between the windows cut a block
+    assert len({tuple(row) for row in window}) == len(window)  # no two shuffles are alike
+    # Every block gets to every window: the last, short one too.
+    assert all(set(window[:, start]) == {0, 1, 2} for start in range(0, 42, 5))
+
+
+def test_blocks_of_one_day_break_the_days_up():
+    window = windows_dealt(block=1)
+    borders = (np.diff(window, axis=1) != 0).sum(axis=1)
+    assert borders.min() > 10  # neighbours part: whole blocks of 5 allow 10 borders at most
+    assert (np.diff(windows_dealt(block=5), axis=1) != 0).sum(axis=1).max() <= 10
+
+
+def test_each_shuffle_sorts_the_alphas_again_and_keeps_their_means_together():
+    ic = panel(np.random.default_rng(60), 4)
+    means = shuffled_calendars(ic, THREE, shuffles=30, block=5)
+    assert means.index.names == ["window", "shuffle"] and means.columns.name == "place"
+    assert list(means.index) == [(window, s) for window in THREE for s in range(30)]
+    assert list(means.columns) == [1, 2, 3, 4]
+    first, second, third = (means.loc[window].to_numpy() for window in THREE)
+    assert (np.diff(first, axis=1) <= 0).all()
+    # Over the whole calendar each place adds up to all the ICs of one alpha.
+    totals = 23 * first + 21 * second + 43 * third
+    np.testing.assert_allclose(np.sort(totals, axis=1), np.tile(np.sort(ic.sum()), (30, 1)))
+    assert len({tuple(np.argsort(row)) for row in totals}) > 1  # not always the same order
+
+
+def test_an_alpha_that_never_changes_keeps_its_mean_in_every_window():
+    days = pd.bdate_range("2024-01-01", periods=87, name="date")
+    ic = pd.DataFrame({"x": 0.01, "y": 0.03, "z": 0.02}, index=days)
+    ic.iloc[::7, 0] = np.nan  # its gaps are left out, not counted as 0
+    ic.iloc[10, 1] = np.inf  # and so is an IC that is not a finite number
+    means = shuffled_calendars(ic, THREE, shuffles=20, block=5)
+    np.testing.assert_allclose(means, np.tile([0.03, 0.02, 0.01], (60, 1)), rtol=1e-12)
+
+
+def test_a_single_block_leaves_the_calendar_as_it_is():
+    rng = np.random.default_rng(61)
+    ic = panel(rng, 5, days=110, start="2023-12-18")  # some days before and after THREE
+    ic = ic.mask(rng.random(ic.shape) < 0.1)
+    means = shuffled_calendars(ic, THREE, shuffles=2, block=87)
+    real = window_means(ic, THREE)["mean"].unstack("window").sort_values("first", ascending=False)
+    for window in THREE:
+        np.testing.assert_allclose(means.loc[window], [real[window]] * 2, rtol=1e-12)
+
+
+def test_luck_alone_makes_the_first_places_fall_back_and_the_last_ones_rise():
+    rng = np.random.default_rng(62)
+    days = pd.bdate_range("2024-01-01", periods=87, name="date")
+    ic = pd.DataFrame(rng.normal(0, 0.1, (87, 12)), index=days)  # no alpha has any true IC
+    means = shuffled_calendars(ic, THREE, shuffles=400, block=1)
+    average = means.groupby(level="window").mean()
+    assert average.at["first", 1] > 0.02 > 0.01 > average.at["third", 1]
+    assert average.at["first", 12] < -0.02 < -0.01 < average.at["third", 12]
+
+
+def test_the_shuffles_leave_out_days_without_any_ic_and_outside_the_windows():
+    ic = panel(np.random.default_rng(63), 3, days=110, start="2023-12-18")
+    ic.iloc[25, 0] = np.nan  # one alpha's gap: the day stays
+    gappy = ic.copy()
+    gappy.iloc[[30, 31, 60]] = np.nan  # days without any IC
+    inside = ic.loc["2024-01-01":"2024-04-30"].index.difference(ic.index[[30, 31, 60]])
+    found = shuffled_calendars(gappy, THREE, shuffles=20, block=5)
+    pd.testing.assert_frame_equal(found, shuffled_calendars(ic.loc[inside], THREE, shuffles=20,
+                                                            block=5))
+
+
+def test_an_alpha_without_ics_comes_last_and_a_window_without_days_has_no_means():
+    ic = panel(np.random.default_rng(64), 3)
+    ic[2] = np.nan
+    windows = THREE | {"later": ("2025-01-01", "2025-12-31")}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        means = shuffled_calendars(ic, windows, shuffles=10, block=5)
+    assert means.loc["later"].isna().all().all()
+    for window in THREE:
+        has = means.loc[window].notna()
+        assert has[1].all() and has[2].all() and not has[3].any()
+
+
+def test_the_shuffles_follow_their_seed():
+    ic = panel(np.random.default_rng(65), 3)
+    first = shuffled_calendars(ic, THREE, shuffles=10, seed=1)
+    pd.testing.assert_frame_equal(first, shuffled_calendars(ic, THREE, shuffles=10, seed=1))
+    assert not first.equals(shuffled_calendars(ic, THREE, shuffles=10, seed=2))
+    pd.testing.assert_frame_equal(shuffled_calendars(ic, THREE),
+                                  shuffled_calendars(ic, THREE, shuffles=4000, block=20, seed=0))
+    for bad in ({"shuffles": 0}, {"block": 0}):
+        with pytest.raises(ValueError, match="1 or more"):
+            shuffled_calendars(ic, THREE, **bad)
+
+
+def test_the_band_holds_the_middle_of_each_places_means():
+    # A place's means are 0 to 100 above its own start, so 90% of them run from 5 to 95.
+    start = np.array([0, 10, 40, 20, 30, 50, 60])
+    places = pd.RangeIndex(1, 8, name="place")
+    dots = pd.DataFrame(np.arange(101.0)[::-1, None] + start, columns=places)
+    band = shuffled_band(dots, share=0.9, smooth=0)
+    assert list(band.columns) == BAND_COLUMNS and band.index.equals(places)
+    np.testing.assert_allclose(band["low"], 5 + start)
+    np.testing.assert_allclose(band["high"], 95 + start)
+    # Averaged over two places on either side, over one next to the ends, and at the ends
+    # not at all.
+    centred = np.array([0, 50 / 3, 20, 30, 40, 140 / 3, 60])
+    band = shuffled_band(dots, share=0.9, smooth=2)
+    np.testing.assert_allclose(band["low"], 5 + centred)
+    np.testing.assert_allclose(band["high"], 95 + centred)
+    default = shuffled_band(dots)
+    np.testing.assert_allclose(default.loc[1], [2.5, 97.5])
+    np.testing.assert_allclose(default.loc[4], np.array([2.5, 97.5]) + 30)  # all but none
+    for bad in ({"share": 0}, {"share": 1}, {"smooth": -1}):
+        with pytest.raises(ValueError, match="share|smooth"):
+            shuffled_band(dots, **bad)
+
+
+def test_the_band_holds_its_share_of_the_shuffles():
+    ic = panel(np.random.default_rng(66), 30)
+    dots = shuffled_calendars(ic, THREE, shuffles=2000, block=5).loc["third"]
+    band = shuffled_band(dots)
+    pd.testing.assert_frame_equal(band, shuffled_band(dots, share=0.95, smooth=4))
+    inside = (dots >= band["low"]) & (dots <= band["high"])
+    assert abs(inside.mean().mean() - 0.95) < 0.005
+    assert inside.mean().between(0.93, 0.97).all()
